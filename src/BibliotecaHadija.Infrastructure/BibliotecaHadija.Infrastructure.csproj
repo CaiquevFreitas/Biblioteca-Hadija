@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../BibliotecaHadija.Application/BibliotecaHadija.Application.csproj" />
+    <ProjectReference Include="../BibliotecaHadija.Domain/BibliotecaHadija.Domain.csproj" />
+  </ItemGroup>
+</Project>

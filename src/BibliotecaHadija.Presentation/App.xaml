@@ -1,0 +1,8 @@
+<Application x:Class="BibliotecaHadija.Presentation.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnMainWindowClose">
+    <Application.Resources>
+        <ResourceDictionary Source="Resources/Themes/Light.xaml" />
+    </Application.Resources>
+</Application>

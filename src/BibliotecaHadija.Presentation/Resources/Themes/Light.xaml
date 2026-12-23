@@ -1,0 +1,91 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="Brush.Background" Color="#FAF9F5" />
+    <SolidColorBrush x:Key="Brush.Primary" Color="#56613D" />
+    <SolidColorBrush x:Key="Brush.PrimaryHover" Color="#465133" />
+    <SolidColorBrush x:Key="Brush.PrimaryPressed" Color="#374128" />
+    <SolidColorBrush x:Key="Brush.Surface" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Brush.Text" Color="#20211E" />
+    <SolidColorBrush x:Key="Brush.TextMuted" Color="#5E6255" />
+    <SolidColorBrush x:Key="Brush.Focus" Color="#26626C" />
+    <SolidColorBrush x:Key="Brush.DaisyCenter" Color="#D9A94E" />
+
+    <DrawingImage x:Key="LibraryMark">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource Brush.Primary}">
+                    <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="72,72" RadiusX="72" RadiusY="72" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="{StaticResource Brush.Surface}"
+                    Geometry="M30,77 Q51,75 70,87 L70,113 Q53,102 30,103 Z
+                              M114,77 Q93,75 74,87 L74,113 Q91,102 114,103 Z
+                              M72,43 C58,19 86,19 72,43 Z
+                              M76,45 C85,18 105,38 76,45 Z
+                              M78,49 C102,35 102,63 78,49 Z
+                              M76,53 C105,60 85,80 76,53 Z
+                              M72,55 C86,79 58,79 72,55 Z
+                              M68,53 C59,80 39,60 68,53 Z
+                              M66,49 C42,63 42,35 66,49 Z
+                              M68,45 C39,38 59,18 68,45 Z" />
+                <GeometryDrawing Brush="{StaticResource Brush.DaisyCenter}">
+                    <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="72,49" RadiusX="6" RadiusY="6" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <Style x:Key="Text.Title" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="Playfair Display, Georgia" />
+        <Setter Property="FontSize" Value="32" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+        <Setter Property="Margin" Value="0,24,0,8" />
+        <Setter Property="TextAlignment" Value="Center" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style x:Key="Text.Status" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}" />
+        <Setter Property="Margin" Value="0,0,0,24" />
+        <Setter Property="TextAlignment" Value="Center" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style x:Key="Button.Primary" TargetType="Button">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Padding" Value="32,10" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Surface}" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Primary}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="FocusRing" BorderThickness="2" Padding="3" CornerRadius="11">
+                        <Border Background="{TemplateBinding Background}"
+                                Padding="{TemplateBinding Padding}" CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" RecognizesAccessKey="True" />
+                        </Border>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="FocusRing" Property="BorderBrush" Value="{DynamicResource Brush.Focus}" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Background" Value="{DynamicResource Brush.PrimaryHover}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter Property="Background" Value="{DynamicResource Brush.PrimaryPressed}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.55" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>
