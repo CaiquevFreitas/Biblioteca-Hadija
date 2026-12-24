@@ -1,9 +1,7 @@
 namespace BibliotecaHadija.Domain.Entities;
 
-public sealed class BookAuthor
+public sealed class BookAuthor(long bookId, long authorId)
 {
-    private BookAuthor() { }
-
-    public long BookId { get; private set; }
-    public long AuthorId { get; private set; }
+    public long BookId { get; private set; } = bookId;
+    public long AuthorId { get; private set; } = authorId;
 }

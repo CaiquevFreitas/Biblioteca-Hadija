@@ -1,4 +1,5 @@
 using System.Windows;
+using BibliotecaHadija.Application.Books;
 using BibliotecaHadija.Infrastructure;
 using BibliotecaHadija.Infrastructure.Persistence;
 using BibliotecaHadija.Presentation.Services;
@@ -18,6 +19,8 @@ public partial class App : System.Windows.Application
         {
             _services = new ServiceCollection()
                 .AddLibrary(LibraryPaths.LocalRoot)
+                .AddSingleton<IImageDecoder, WpfImageDecoder>()
+                .AddSingleton<CoverService>()
                 .AddSingleton<IBookDialogs, BookDialogs>()
                 .AddSingleton<MainWindowViewModel>()
                 .AddSingleton<MainWindow>()

@@ -1,9 +1,7 @@
 namespace BibliotecaHadija.Domain.Entities;
 
-public sealed class BookGenre
+public sealed class BookGenre(long bookId, long genreId)
 {
-    private BookGenre() { }
-
-    public long BookId { get; private set; }
-    public long GenreId { get; private set; }
+    public long BookId { get; private set; } = bookId;
+    public long GenreId { get; private set; } = genreId;
 }

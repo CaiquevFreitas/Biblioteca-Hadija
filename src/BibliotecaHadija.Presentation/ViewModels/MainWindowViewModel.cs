@@ -1,51 +1,96 @@
 using System.ComponentModel.DataAnnotations;
 using BibliotecaHadija.Application.Books;
+using BibliotecaHadija.Application.Catalog;
+using BibliotecaHadija.Domain.Entities;
 using BibliotecaHadija.Presentation.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace BibliotecaHadija.Presentation.ViewModels;
 
-public partial class MainWindowViewModel(BookService books, IBookDialogs dialogs) : ObservableObject
+public enum LibraryPage { Library, Organization, Details, Editor }
+
+public sealed record BookCard(BookDetails Book)
 {
-    private BookDetails? _editing;
+    public string Authors => Names(Book.Authors, "Autoria não informada");
+    public string Genres => Names(Book.Genres, "Sem gênero");
+    public string Series => (Book.Series?.Name ?? "Sem coleção ou série") +
+        (Book.VolumeNumber is int volume ? $" · Volume {volume}" : "");
+    public DateTime LocalCreatedAt => Book.CreatedAt.ToLocalTime();
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEmpty))]
-    private IReadOnlyList<BookDetails> _books = [];
+    private static string Names(IReadOnlyList<BookLabel> items, string fallback) =>
+        items.Count == 0 ? fallback : string.Join(", ", items.Select(i => i.Name));
+}
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowDetails), nameof(LocalCreatedAt))]
-    private BookDetails? _selectedBook;
+public partial class MainWindowViewModel(BookService books, CatalogService catalog, CoverService covers,
+    IBookDialogs dialogs) : ObservableObject
+{
+    public OrganizationViewModel Organization { get; } = new(dialogs);
+    public CoverService CoverService => covers;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanBrowse), nameof(ShowDetails), nameof(IsEmpty), nameof(EditorHeading))]
-    private bool _isEditing;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Heading))]
+    private LibraryPage _page;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanBrowse), nameof(IsEmpty), nameof(IsAvailable))]
+    [ObservableProperty] private IReadOnlyList<BookCard> _books = [];
+    [ObservableProperty] private BookCard? _selected;
+    [ObservableProperty] private BookEditorViewModel? _editor;
+    [ObservableProperty] private string? _error;
+    [ObservableProperty] private bool _loadFailed;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsAvailable))]
     private bool _isBusy = true;
 
-    [ObservableProperty]
-    private string _draftTitle = "";
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasTitleError))]
-    private string? _titleError;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanBrowse), nameof(IsEmpty))]
-    private string? _error;
-
-    public string EditorHeading => _editing is null ? "Novo livro" : "Editar livro";
-    public DateTime? LocalCreatedAt => SelectedBook?.CreatedAt.ToLocalTime();
-    public bool HasTitleError => TitleError is not null;
-    public bool CanBrowse => !IsBusy && !IsEditing && Error is null;
     public bool IsAvailable => !IsBusy;
-    public bool ShowDetails => !IsEditing && SelectedBook is not null;
-    public bool IsEmpty => CanBrowse && Books.Count == 0;
+    public string Heading => Page switch
+    {
+        LibraryPage.Editor => Editor?.Id == null ? "Novo livro" : "Editar livro",
+        LibraryPage.Details => "Detalhes do livro",
+        LibraryPage.Organization => "Organização",
+        _ => "Minha biblioteca"
+    };
 
-    partial void OnDraftTitleChanged(string value) => TitleError = null;
+    public bool CanClose() => !IsBusy && (!(Editor?.IsDirty == true || Organization.IsDirty) || dialogs.ConfirmDiscard());
+
+    [RelayCommand]
+    private void Navigate(LibraryPage page)
+    {
+        if (!CanClose())
+            return;
+        Organization.Reset();
+        Editor = null;
+        Selected = null;
+        if (!LoadFailed)
+            Error = null;
+        Page = page;
+    }
+
+    [RelayCommand]
+    private void OpenBook(BookCard card)
+    {
+        Error = null;
+        Selected = card;
+        Page = LibraryPage.Details;
+    }
+
+    [RelayCommand]
+    private void StartEditing()
+    {
+        Error = null;
+        Editor = new BookEditorViewModel(Selected?.Book, Organization.Catalog, dialogs);
+        Page = LibraryPage.Editor;
+    }
+
+    [RelayCommand]
+    private void Back()
+    {
+        if (!CanClose())
+            return;
+
+        if (Page == LibraryPage.Details)
+            Selected = null;
+        Editor = null;
+        Page = Selected is null ? LibraryPage.Library : LibraryPage.Details;
+        Error = null;
+    }
 
     [RelayCommand]
     public async Task LoadAsync()
@@ -54,104 +99,108 @@ public partial class MainWindowViewModel(BookService books, IBookDialogs dialogs
         Error = null;
         try
         {
-            var selectedId = SelectedBook?.Id;
-            Books = await books.ListAsync();
-            SelectedBook = Books.FirstOrDefault(b => b.Id == selectedId) ?? Books.FirstOrDefault();
+            var selectedId = Selected?.Book.Id;
+            await RefreshAsync(selectedId);
         }
-        catch (Exception)
-        {
-            Error = "Não foi possível carregar os livros. Verifique o acesso ao disco e tente novamente.";
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+        finally { IsBusy = false; }
     }
 
-    [RelayCommand]
-    private void NewBook() => StartEditing(null);
-
-    [RelayCommand]
-    private void Edit()
+    private async Task RefreshAsync(long? selectedId = null)
     {
-        if (SelectedBook is not null)
-            StartEditing(SelectedBook);
-    }
-
-    private void StartEditing(BookDetails? book)
-    {
-        _editing = book;
-        DraftTitle = book?.Title ?? "";
-        TitleError = null;
-        IsEditing = true;
-    }
-
-    public bool CanClose() => !IsBusy && (!IsEditing || DraftTitle == (_editing?.Title ?? "") || dialogs.ConfirmDiscard());
-
-    [RelayCommand]
-    private void Cancel()
-    {
-        if (CanClose())
-        {
-            IsEditing = false;
-            Error = null;
-        }
-    }
-
-    [RelayCommand]
-    private async Task SaveAsync()
-    {
-        IsBusy = true;
-        Error = null;
         try
         {
-            SelectedBook = _editing is null
-                ? await books.CreateAsync(DraftTitle)
-                : await books.UpdateAsync(_editing.Id, DraftTitle);
-            IsEditing = false;
-            await LoadAsync();
-        }
-        catch (ValidationException ex)
-        {
-            TitleError = ex.Message;
-        }
-        catch (BookNotFoundException ex)
-        {
-            Error = ex.Message;
+            var entries = await catalog.ListAsync();
+            var cards = (await books.ListAsync()).Select(b => new BookCard(b)).ToArray();
+            Organization.Refresh(entries);
+            Books = cards;
+            Selected = cards.FirstOrDefault(b => b.Book.Id == selectedId);
+            if (Page != LibraryPage.Organization)
+                Page = Selected is null ? LibraryPage.Library : LibraryPage.Details;
+            LoadFailed = false;
         }
         catch (Exception)
         {
-            Error = "Não foi possível salvar. Verifique o espaço e as permissões do disco e tente novamente.";
-        }
-        finally
-        {
-            IsBusy = false;
+            LoadFailed = true;
+            Error = "Não foi possível atualizar a biblioteca. Verifique o acesso ao disco e tente novamente.";
         }
     }
+
+    [RelayCommand]
+    private async Task AddCoverAsync()
+    {
+        if (Editor is not { } draft || dialogs.ChooseCover() is not { } path)
+            return;
+
+        IsBusy = true;
+        draft.CoverError = null;
+        try { draft.Add(await covers.ImportAsync(path)); }
+        catch (ValidationException ex) { draft.CoverError = ex.Message; }
+        catch (Exception) { draft.CoverError = "Não foi possível abrir a imagem. Verifique o arquivo e as permissões de leitura."; }
+        finally { IsBusy = false; }
+    }
+
+    [RelayCommand]
+    private Task SaveAsync() => RunAsync(async () =>
+    {
+        if (Editor is not { } draft)
+            return;
+        try
+        {
+            var id = await books.SaveAsync(draft.Id, draft.ToInput());
+            Editor = null;
+            Page = LibraryPage.Library;
+            await RefreshAsync(id);
+        }
+        catch (InvalidTitleException ex) { draft.TitleError = ex.Message; }
+        catch (InvalidVolumeException ex) { draft.VolumeError = ex.Message; }
+    });
 
     [RelayCommand]
     private async Task DeleteAsync()
     {
-        if (SelectedBook is not { } book || !dialogs.ConfirmDeletion(book))
-            return;
+        if (Selected is { } card && dialogs.ConfirmDeletion(card.Book))
+            await RunAsync(async () =>
+            {
+                await books.DeleteAsync(card.Book.Id, confirmed: true);
+                Selected = null;
+                Page = LibraryPage.Library;
+                await RefreshAsync();
+            });
+    }
 
-        IsBusy = true;
+    [RelayCommand]
+    private Task SaveItemAsync() => RunAsync(async () =>
+    {
         try
         {
-            await books.DeleteAsync(book.Id, confirmed: true);
-            await LoadAsync();
+            await catalog.SaveAsync(Organization.Kind, Organization.Editing?.Id, Organization.Name, Organization.Description);
+            Organization.Reset();
+            await RefreshAsync();
         }
-        catch (BookNotFoundException ex)
+        catch (ValidationException ex) { Organization.NameError = ex.Message; }
+    });
+
+    [RelayCommand]
+    private async Task DeleteItemAsync(CatalogItem item)
+    {
+        if (!dialogs.ConfirmRemoval(item))
+            return;
+        await RunAsync(async () =>
         {
-            Error = ex.Message;
-        }
-        catch (Exception)
-        {
-            Error = "Não foi possível excluir o livro. Verifique o acesso ao disco e atualize a lista.";
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+            await catalog.DeleteAsync(item, confirmed: true);
+            if (Organization.Editing?.Id == item.Id)
+                Organization.Reset();
+            await RefreshAsync();
+        });
+    }
+
+    private async Task RunAsync(Func<Task> operation)
+    {
+        IsBusy = true;
+        Error = null;
+        try { await operation(); }
+        catch (Exception ex) when (ex is ValidationException or BookNotFoundException) { Error = ex.Message; }
+        catch (Exception) { Error = "Não foi possível gravar as alterações. Verifique o espaço e as permissões do disco e tente novamente."; }
+        finally { IsBusy = false; }
     }
 }

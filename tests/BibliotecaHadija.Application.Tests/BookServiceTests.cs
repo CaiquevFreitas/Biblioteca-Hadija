@@ -6,6 +6,33 @@ namespace BibliotecaHadija.Application.Tests;
 public class BookServiceTests
 {
     [Fact]
+    public async Task DuplicateLinksAndInvalidPrimaryAreRejectedBeforeSaving()
+    {
+        var repository = new TestRepository();
+        var service = new BookService(repository);
+        var valid = new BookInput("Luz", [1], [1], null, null, [new(1, null)], 0);
+        foreach (var invalid in new[]
+        {
+            valid with { AuthorIds = [1, 1] }, valid with { GenreIds = [1, 1] },
+            valid with { Covers = [new(1, null), new(1, null)] }, valid with { PrimaryIndex = null },
+            valid with { PrimaryIndex = 1 }, valid with { Covers = [] }
+        })
+            await Assert.ThrowsAsync<System.ComponentModel.DataAnnotations.ValidationException>(() => service.SaveAsync(1, invalid));
+        Assert.Equal(0, repository.Writes);
+    }
+
+    [Fact]
+    public void CoverLimitsIncludeBoundaries()
+    {
+        CoverImage.CheckSize(10_485_760);
+        CoverImage.CheckDimensions(1, 1);
+        CoverImage.CheckDimensions(6000, 4000);
+        Assert.Throws<System.ComponentModel.DataAnnotations.ValidationException>(() => CoverImage.CheckSize(10_485_761));
+        foreach (var (width, height) in new[] { (0, 1), (1, 0), (6001, 1), (1, 6001), (6000, 4001) })
+            Assert.Throws<System.ComponentModel.DataAnnotations.ValidationException>(() => CoverImage.CheckDimensions(width, height));
+    }
+
+    [Fact]
     public async Task InvalidInputDoesNotReachStorage()
     {
         var repository = new TestRepository();
@@ -49,11 +76,16 @@ public class BookServiceTests
     private sealed class TestRepository : IBookRepository
     {
         public int Writes { get; private set; }
+        private Book _book = new("Anterior");
         public Task<Book?> FindAsync(long id, CancellationToken cancellationToken) =>
-            Task.FromResult(id == 1 ? new Book("Anterior") : null);
+            Task.FromResult(id == 1 ? _book : null);
 
-        public Task SaveAsync(Book book, CancellationToken cancellationToken)
+        public Task<BookDetails?> GetAsync(long id, CancellationToken cancellationToken) =>
+            Task.FromResult<BookDetails?>(id == 1 ? new(1, _book.Title, _book.CreatedAt, _book.UpdatedAt) : null);
+
+        public Task SaveAsync(Book book, BookInput? input, CancellationToken cancellationToken)
         {
+            _book = book;
             Writes++;
             return Task.CompletedTask;
         }

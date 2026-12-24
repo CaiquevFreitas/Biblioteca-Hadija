@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using BibliotecaHadija.Domain.Entities;
 
 namespace BibliotecaHadija.Application.Books;
@@ -8,12 +9,12 @@ public sealed class BookService(IBookRepository repository)
         repository.ListAsync(cancellationToken);
 
     public async Task<BookDetails> GetAsync(long id, CancellationToken cancellationToken = default) =>
-        ToDetails(await FindAsync(id, cancellationToken));
+        await repository.GetAsync(id, cancellationToken) ?? throw new BookNotFoundException();
 
     public async Task<BookDetails> CreateAsync(string? title, CancellationToken cancellationToken = default)
     {
         var book = new Book(title);
-        await repository.SaveAsync(book, cancellationToken);
+        await repository.SaveAsync(book, null, cancellationToken);
         return ToDetails(book);
     }
 
@@ -21,8 +22,34 @@ public sealed class BookService(IBookRepository repository)
     {
         var book = await FindAsync(id, cancellationToken);
         book.Rename(title);
-        await repository.SaveAsync(book, cancellationToken);
-        return ToDetails(book);
+        await repository.SaveAsync(book, null, cancellationToken);
+        return await GetAsync(id, cancellationToken);
+    }
+
+    public async Task<long> SaveAsync(long? id, BookInput input, CancellationToken token = default)
+    {
+        var book = id is null ? new Book(input.Title) : await FindAsync(id.Value, token);
+        if (id.HasValue)
+            book.Rename(input.Title);
+        book.SetSeries(input.SeriesId, input.VolumeNumber);
+        ValidateLinks(input.AuthorIds);
+        ValidateLinks(input.GenreIds);
+
+        var covers = input.Covers;
+        if (covers.Any(c => (c.Id is null) == (c.Import is null)) ||
+            (covers.Count == 0 ? input.PrimaryIndex.HasValue :
+                input.PrimaryIndex is null or < 0 || input.PrimaryIndex >= covers.Count))
+            throw new ValidationException("Escolha uma única capa principal entre as imagens adicionadas.");
+        ValidateLinks(covers.Where(c => c.Id.HasValue).Select(c => c.Id!.Value));
+        await repository.SaveAsync(book, input, token);
+        return book.Id;
+    }
+
+    private static void ValidateLinks(IEnumerable<long> ids)
+    {
+        var unique = new HashSet<long>();
+        if (ids.Any(id => id <= 0 || !unique.Add(id)))
+            throw new ValidationException("Remova os vínculos inválidos ou repetidos.");
     }
 
     public async Task DeleteAsync(long id, bool confirmed, CancellationToken cancellationToken = default)
