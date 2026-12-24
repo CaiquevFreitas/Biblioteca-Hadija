@@ -1,0 +1,54 @@
+using System.ComponentModel.DataAnnotations;
+using BibliotecaHadija.Domain.Enums;
+
+namespace BibliotecaHadija.Domain.Entities;
+
+public sealed class Book
+{
+    public const int MaxTitleLength = 250;
+
+    private Book() { }
+
+    public Book(string? title)
+    {
+        Title = ValidateTitle(title);
+        CreatedAt = UpdatedAt = DateTime.UtcNow;
+    }
+
+    public long Id { get; private set; }
+    public string Title { get; private set; } = string.Empty;
+    public string? Synopsis { get; private set; }
+    public string? Review { get; private set; }
+    public int? PageCount { get; private set; }
+    public int CurrentPage { get; private set; }
+    public ReadingStatus Status { get; private set; }
+    public long? SeriesId { get; private set; }
+    public int? VolumeNumber { get; private set; }
+    public bool IsFavorite { get; private set; }
+    public DateOnly? StartedAt { get; private set; }
+    public DateOnly? FinishedAt { get; private set; }
+    public DateTime CreatedAt { get; private set; }
+    public DateTime UpdatedAt { get; private set; }
+
+    public void Rename(string? title)
+    {
+        Title = ValidateTitle(title);
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    private static string ValidateTitle(string? title)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+            throw new InvalidTitleException("Informe o título do livro.");
+
+        var trimmed = title.Trim();
+        if (trimmed.Length > MaxTitleLength)
+            throw new InvalidTitleException($"Use até {MaxTitleLength} caracteres no título.");
+        if (trimmed.Contains('\0') || !System.Text.Unicode.Utf16.IsValid(trimmed))
+            throw new InvalidTitleException("Remova os caracteres inválidos do título.");
+
+        return trimmed;
+    }
+}
+
+public sealed class InvalidTitleException(string message) : ValidationException(message);

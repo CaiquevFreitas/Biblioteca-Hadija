@@ -1,4 +1,7 @@
 using System.Windows;
+using BibliotecaHadija.Infrastructure;
+using BibliotecaHadija.Infrastructure.Persistence;
+using BibliotecaHadija.Presentation.Services;
 using BibliotecaHadija.Presentation.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -8,21 +11,34 @@ public partial class App : System.Windows.Application
 {
     private ServiceProvider? _services;
 
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        try
+        {
+            _services = new ServiceCollection()
+                .AddLibrary(LibraryPaths.LocalRoot)
+                .AddSingleton<IBookDialogs, BookDialogs>()
+                .AddSingleton<MainWindowViewModel>()
+                .AddSingleton<MainWindow>()
+                .BuildServiceProvider(new ServiceProviderOptions
+                {
+                    ValidateScopes = true,
+                    ValidateOnBuild = true
+                });
 
-        _services = new ServiceCollection()
-            .AddSingleton<MainWindowViewModel>()
-            .AddSingleton<MainWindow>()
-            .BuildServiceProvider(new ServiceProviderOptions
-            {
-                ValidateScopes = true,
-                ValidateOnBuild = true
-            });
-
-        MainWindow = _services.GetRequiredService<MainWindow>();
-        MainWindow.Show();
+            MainWindow = _services.GetRequiredService<MainWindow>();
+            MainWindow.Show();
+            await _services.GetRequiredService<LibraryStorage>().InitializeAsync();
+            await _services.GetRequiredService<MainWindowViewModel>().LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            var message = ex is LibraryStartupException ? ex.Message :
+                "Não foi possível abrir a biblioteca. Verifique o espaço em disco e as permissões da pasta de dados. Preserve os arquivos existentes.";
+            MessageBox.Show(message, "Biblioteca da Hadija", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)
