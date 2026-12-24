@@ -1,4 +1,6 @@
 using BibliotecaHadija.Application.Books;
+using BibliotecaHadija.Application.Catalog;
+using BibliotecaHadija.Infrastructure.Files;
 using BibliotecaHadija.Infrastructure.Persistence;
 using BibliotecaHadija.Infrastructure.Persistence.Repositories;
 using Microsoft.Data.Sqlite;
@@ -22,6 +24,10 @@ public static class DependencyInjection
                 DefaultTimeout = 5
             }.ToString()));
         services.AddSingleton<LibraryStorage>();
+        services.AddSingleton<CoverFiles>();
+        services.AddSingleton<ICoverFiles>(s => s.GetRequiredService<CoverFiles>());
+        services.AddSingleton<ICatalogRepository, CatalogRepository>();
+        services.AddSingleton<CatalogService>();
         services.AddSingleton<IBookRepository, BookRepository>();
         services.AddSingleton<BookService>();
         return services;

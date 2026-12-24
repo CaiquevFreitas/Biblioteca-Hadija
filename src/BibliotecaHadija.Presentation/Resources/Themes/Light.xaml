@@ -1,18 +1,38 @@
-<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+<ResourceDictionary xmlns:local="clr-namespace:BibliotecaHadija.Presentation.Controls"
+                    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <SolidColorBrush x:Key="Brush.Background" Color="#FAF9F5" />
-    <SolidColorBrush x:Key="Brush.Primary" Color="#56613D" />
-    <SolidColorBrush x:Key="Brush.PrimaryHover" Color="#465133" />
-    <SolidColorBrush x:Key="Brush.PrimaryPressed" Color="#374128" />
-    <SolidColorBrush x:Key="Brush.Surface" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="Brush.Text" Color="#20211E" />
-    <SolidColorBrush x:Key="Brush.TextMuted" Color="#5E6255" />
-    <SolidColorBrush x:Key="Brush.Focus" Color="#26626C" />
-    <SolidColorBrush x:Key="Brush.DaisyCenter" Color="#D9A94E" />
-    <SolidColorBrush x:Key="Brush.PrimarySoft" Color="#EEF1E8" />
-    <SolidColorBrush x:Key="Brush.Border" Color="#DFE1D9" />
-    <SolidColorBrush x:Key="Brush.FieldBorder" Color="#898F80" />
-    <SolidColorBrush x:Key="Brush.Danger" Color="#9B3535" />
+    <Color x:Key="Color.Background">#FAF9F5</Color>
+    <SolidColorBrush x:Key="Brush.Background" Color="{DynamicResource Color.Background}" />
+    <Color x:Key="Color.Primary">#56613D</Color>
+    <SolidColorBrush x:Key="Brush.Primary" Color="{DynamicResource Color.Primary}" />
+    <Color x:Key="Color.PrimaryHover">#465133</Color>
+    <SolidColorBrush x:Key="Brush.PrimaryHover" Color="{DynamicResource Color.PrimaryHover}" />
+    <Color x:Key="Color.PrimaryPressed">#374128</Color>
+    <SolidColorBrush x:Key="Brush.PrimaryPressed" Color="{DynamicResource Color.PrimaryPressed}" />
+    <Color x:Key="Color.Surface">#FFFFFF</Color>
+    <SolidColorBrush x:Key="Brush.Surface" Color="{DynamicResource Color.Surface}" />
+    <Color x:Key="Color.Text">#20211E</Color>
+    <SolidColorBrush x:Key="Brush.Text" Color="{DynamicResource Color.Text}" />
+    <Color x:Key="Color.TextMuted">#5E6255</Color>
+    <SolidColorBrush x:Key="Brush.TextMuted" Color="{DynamicResource Color.TextMuted}" />
+    <Color x:Key="Color.Focus">#26626C</Color>
+    <SolidColorBrush x:Key="Brush.Focus" Color="{DynamicResource Color.Focus}" />
+    <Color x:Key="Color.DaisyCenter">#D9A94E</Color>
+    <SolidColorBrush x:Key="Brush.DaisyCenter" Color="{DynamicResource Color.DaisyCenter}" />
+    <Color x:Key="Color.PrimarySoft">#EEF1E8</Color>
+    <SolidColorBrush x:Key="Brush.PrimarySoft" Color="{DynamicResource Color.PrimarySoft}" />
+    <Color x:Key="Color.Border">#DFE1D9</Color>
+    <SolidColorBrush x:Key="Brush.Border" Color="{DynamicResource Color.Border}" />
+    <Color x:Key="Color.FieldBorder">#898F80</Color>
+    <SolidColorBrush x:Key="Brush.FieldBorder" Color="{DynamicResource Color.FieldBorder}" />
+    <Color x:Key="Color.Danger">#9B3535</Color>
+    <SolidColorBrush x:Key="Brush.Danger" Color="{DynamicResource Color.Danger}" />
+    <Color x:Key="Color.Success">#356341</Color>
+    <SolidColorBrush x:Key="Brush.Success" Color="{DynamicResource Color.Success}" />
+    <Color x:Key="Color.Warning">#795516</Color>
+    <SolidColorBrush x:Key="Brush.Warning" Color="{DynamicResource Color.Warning}" />
+    <Color x:Key="Color.DaisyPetal">#FFFFFF</Color>
+    <SolidColorBrush x:Key="Brush.DaisyPetal" Color="{DynamicResource Color.DaisyPetal}" />
     <BooleanToVisibilityConverter x:Key="VisibleWhen" />
     <Thickness x:Key="Space.Panel">24</Thickness>
     <Thickness x:Key="Space.After">0,0,0,16</Thickness>
@@ -62,7 +82,7 @@
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style x:Key="Text.Heading" TargetType="TextBlock" BasedOn="{StaticResource Text.Title}">
-        <Setter Property="FontSize" Value="24" />
+        <Setter Property="FontSize" Value="28" />
         <Setter Property="Margin" Value="{StaticResource Space.After}" />
     </Style>
     <Style x:Key="Text.Meta" TargetType="TextBlock">
@@ -74,12 +94,17 @@
         <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" />
         <Setter Property="AutomationProperties.LiveSetting" Value="Assertive" />
         <Setter Property="Margin" Value="0,8,0,0" />
+        <Style.Triggers>
+            <Trigger Property="Text" Value="">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
-    <Style x:Key="Field.Title" TargetType="TextBox">
+    <Style x:Key="Field" TargetType="TextBox">
         <Setter Property="Padding" Value="8" />
         <Setter Property="MinHeight" Value="38" />
         <Setter Property="TextWrapping" Value="Wrap" />
-        <Setter Property="BorderBrush" Value="{DynamicResource Brush.FieldBorder}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Danger}" />
         <Setter Property="BorderThickness" Value="2" />
         <Setter Property="MaxLines" Value="6" />
         <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
@@ -94,37 +119,18 @@
             </Setter.Value>
         </Setter>
         <Style.Triggers>
-            <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter Property="BorderBrush" Value="{DynamicResource Brush.Focus}" />
+            <Trigger Property="Tag" Value="{x:Null}">
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.FieldBorder}" />
             </Trigger>
-            <DataTrigger Binding="{Binding HasTitleError}" Value="True">
-                <Setter Property="BorderBrush" Value="{DynamicResource Brush.Danger}" />
-            </DataTrigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="Tag" Value="{x:Null}" />
+                    <Condition Property="IsKeyboardFocused" Value="True" />
+                </MultiTrigger.Conditions>
+                <Setter Property="BorderBrush" Value="{DynamicResource Brush.Focus}" />
+            </MultiTrigger>
+
         </Style.Triggers>
-    </Style>
-    <Style x:Key="Book.Item" TargetType="ListBoxItem">
-        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="ListBoxItem">
-                    <Border x:Name="Row" Padding="12,8" BorderThickness="2" CornerRadius="6" Background="Transparent">
-                        <ContentPresenter />
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource Brush.Background}" />
-                        </Trigger>
-                        <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
-                            <Setter Property="FontWeight" Value="SemiBold" />
-                        </Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Brush.Focus}" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
     </Style>
     <Style x:Key="Text.Status" TargetType="TextBlock">
         <Setter Property="FontSize" Value="16" />
@@ -134,9 +140,10 @@
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style x:Key="Button.Primary" TargetType="Button">
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="FontSize" Value="14" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Padding" Value="20,10" />
+        <Setter Property="Padding" Value="16,9" />
         <Setter Property="MinHeight" Value="38" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Surface}" />
         <Setter Property="Background" Value="{DynamicResource Brush.Primary}" />
@@ -147,7 +154,7 @@
                     <Border x:Name="FocusRing" BorderThickness="2" Padding="3" CornerRadius="11">
                         <Border Background="{TemplateBinding Background}"
                                 Padding="{TemplateBinding Padding}" CornerRadius="6">
-                            <ContentPresenter HorizontalAlignment="Center" RecognizesAccessKey="True" />
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" RecognizesAccessKey="True" />
                         </Border>
                     </Border>
                     <ControlTemplate.Triggers>
@@ -177,4 +184,97 @@
     <Style x:Key="Button.Danger" TargetType="Button" BasedOn="{StaticResource Button.Primary}">
         <Setter Property="Background" Value="{DynamicResource Brush.Danger}" />
     </Style>
+    <Style x:Key="Text.Section" TargetType="TextBlock" BasedOn="{StaticResource Text.Title}">
+        <Setter Property="FontSize" Value="20" />
+        <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+    <Style x:Key="Text.Label" TargetType="TextBlock">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="0,12,0,4" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style TargetType="Label">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Padding" Value="0,8,0,4" />
+    </Style>
+    <Style x:Key="Button.Nav" TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Style.Triggers>
+            <Trigger Property="Tag" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.Primary}" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.Surface}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Nav.Icon" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+        <Setter Property="FontSize" Value="18" />
+        <Setter Property="Margin" Value="0,0,12,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="Button.Book" TargetType="Button">
+        <Setter Property="Padding" Value="12" />
+        <Setter Property="Margin" Value="6" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Frame" Style="{StaticResource Card}" Padding="{TemplateBinding Padding}" BorderThickness="2">
+                        <ContentPresenter />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
+                            <Setter TargetName="Frame" Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Brush.Focus}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="Cover" TargetType="ContentControl">
+        <Setter Property="Width" Value="144" />
+        <Setter Property="Height" Value="216" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Border Background="{DynamicResource Brush.PrimarySoft}" CornerRadius="6" BorderThickness="1"
+                            BorderBrush="{DynamicResource Brush.Border}">
+                        <Grid>
+                            <StackPanel x:Name="Fallback" VerticalAlignment="Center">
+                                <Image Source="{StaticResource LibraryMark}" Height="40" />
+                                <TextBlock x:Name="Caption" Style="{StaticResource Text.Meta}" TextAlignment="Center"
+                                           Text="Sem capa" Margin="4" />
+                            </StackPanel>
+                            <local:CoverPreview x:Name="Preview" SourceData="{TemplateBinding Content}"
+                                                Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger SourceName="Preview" Property="Failed" Value="True">
+                            <Setter TargetName="Caption" Property="Text" Value="Capa indisponível" />
+                        </Trigger>
+                        <Trigger SourceName="Preview" Property="HasImage" Value="True">
+                            <Setter TargetName="Fallback" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="Cover.Large" TargetType="ContentControl" BasedOn="{StaticResource Cover}">
+        <Setter Property="Width" Value="200" />
+        <Setter Property="Height" Value="300" />
+    </Style>
+    <Style x:Key="Cover.Small" TargetType="ContentControl" BasedOn="{StaticResource Cover}">
+        <Setter Property="Width" Value="96" />
+        <Setter Property="Height" Value="144" />
+    </Style>
+    <ItemsPanelTemplate x:Key="Flow">
+        <WrapPanel />
+    </ItemsPanelTemplate>
 </ResourceDictionary>

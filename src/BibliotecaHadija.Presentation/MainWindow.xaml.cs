@@ -12,30 +12,42 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = viewModel;
         Closing += (_, e) => e.Cancel = !viewModel.CanClose();
+        SizeChanged += (_, _) => Workspace.Margin = new Thickness(ActualWidth < 1050 ? 16 : 24);
         viewModel.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(viewModel.IsEditing) or nameof(viewModel.IsBusy) && !viewModel.IsBusy)
-                Dispatcher.InvokeAsync(() => FocusCurrentAction(e.PropertyName == nameof(viewModel.IsEditing)),
-                    DispatcherPriority.Loaded);
+            if (e.PropertyName is nameof(viewModel.Page) or nameof(viewModel.IsBusy) && !viewModel.IsBusy)
+            {
+                Dispatcher.InvokeAsync(() => FocusCurrentAction(viewModel), DispatcherPriority.Loaded);
+            }
+        };
+        viewModel.AddCoverCommand.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(viewModel.AddCoverCommand.ExecutionTask) && !viewModel.AddCoverCommand.IsRunning)
+                Dispatcher.InvokeAsync(() => FocusCurrentAction(viewModel, true), DispatcherPriority.ContextIdle);
+        };
+        viewModel.Organization.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(OrganizationViewModel.Editing) or nameof(OrganizationViewModel.Kind))
+                Dispatcher.InvokeAsync(() => FocusCurrentAction(viewModel), DispatcherPriority.Loaded);
         };
     }
 
-    private void FocusCurrentAction(bool enteringEditor)
+    private void FocusCurrentAction(MainWindowViewModel viewModel, bool addingCover = false)
     {
-        if (TitleInput.IsVisible)
-        {
-            TitleInput.Focus();
-            if (enteringEditor)
-                TitleInput.SelectAll();
-        }
-        else if (RetryButton.IsVisible)
+        if (RetryButton.IsVisible)
             RetryButton.Focus();
-        else if (BookList.SelectedItem is { } book)
+        else if (viewModel.Page is LibraryPage.Editor or LibraryPage.Organization)
         {
-            BookList.ScrollIntoView(book);
-            BookList.UpdateLayout();
-            (BookList.ItemContainerGenerator.ContainerFromItem(book) as ListBoxItem)?.Focus();
+            var name = viewModel.Page == LibraryPage.Organization ? "NameInput" : addingCover ? "AddCoverButton" :
+                viewModel.Editor?.VolumeError is not null ? "VolumeInput" : "TitleInput";
+            if (PageHost.ContentTemplate?.FindName(name, PageHost) is Control input)
+            {
+                input.Focus();
+                input.BringIntoView();
+            }
         }
+        else if (BackButton.IsVisible)
+            BackButton.Focus();
         else
             NewBookButton.Focus();
     }

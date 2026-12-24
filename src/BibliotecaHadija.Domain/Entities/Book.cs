@@ -36,6 +36,16 @@ public sealed class Book
         UpdatedAt = DateTime.UtcNow;
     }
 
+    public void SetSeries(long? seriesId, int? volumeNumber)
+    {
+        if (seriesId is <= 0 || volumeNumber is <= 0 || (volumeNumber.HasValue && !seriesId.HasValue))
+            throw new InvalidVolumeException();
+
+        SeriesId = seriesId;
+        VolumeNumber = volumeNumber;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
     private static string ValidateTitle(string? title)
     {
         if (string.IsNullOrWhiteSpace(title))
@@ -52,3 +62,6 @@ public sealed class Book
 }
 
 public sealed class InvalidTitleException(string message) : ValidationException(message);
+
+public sealed class InvalidVolumeException() : ValidationException(
+    "Selecione uma coleção ou série e informe um número inteiro positivo ou deixe o volume em branco.");

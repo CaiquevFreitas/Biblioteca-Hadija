@@ -1,8 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using BibliotecaHadija.Infrastructure.Files;
 
 namespace BibliotecaHadija.Infrastructure.Persistence;
 
-public sealed class LibraryStorage(LibraryPaths paths, IDbContextFactory<LibraryDbContext> factory) : IDisposable
+public sealed class LibraryStorage(LibraryPaths paths, IDbContextFactory<LibraryDbContext> factory, CoverFiles files) : IDisposable
 {
     private FileStream? _instanceLock;
 
@@ -37,7 +38,10 @@ public sealed class LibraryStorage(LibraryPaths paths, IDbContextFactory<Library
             throw new LibraryStartupException("Esta base usa outra versão do aplicativo. Abra-a com uma versão compatível.");
 
         if (!db.Database.GetPendingMigrations().Any())
+        {
+            files.RetryCleanup(db);
             return;
+        }
 
         string snapshot;
         try
