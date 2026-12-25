@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:vm="clr-namespace:BibliotecaHadija.Presentation.ViewModels"
+                    xmlns:enums="clr-namespace:BibliotecaHadija.Domain.Enums;assembly=BibliotecaHadija.Domain"
                     xmlns:catalog="clr-namespace:BibliotecaHadija.Application.Catalog;assembly=BibliotecaHadija.Application">
     <Style x:Key="Choices" TargetType="ItemsControl">
         <Setter Property="Template">
@@ -78,6 +79,76 @@
                                 </StackPanel>
                             </Grid>
                             <TextBlock Text="{Binding VolumeError}" Style="{StaticResource Text.Error}" />
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="ReadingPanel" Style="{StaticResource Card}" Margin="{StaticResource Space.After}" DataContext="{Binding Reading}">
+                        <StackPanel>
+                            <TextBlock Text="Leitura" Style="{StaticResource Text.Section}" />
+                            <WrapPanel AutomationProperties.Name="Status de leitura">
+                                <Button Content="Não iniciado" CommandParameter="{x:Static enums:ReadingStatus.NotStarted}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource Button.Status}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Status}" Value="NotStarted">
+                                                    <Setter Property="Tag" Value="True" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <Button Content="Lendo" CommandParameter="{x:Static enums:ReadingStatus.Reading}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource Button.Status}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Status}" Value="Reading">
+                                                    <Setter Property="Tag" Value="True" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <Button Content="Lido" CommandParameter="{x:Static enums:ReadingStatus.Read}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource Button.Status}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Status}" Value="Read">
+                                                    <Setter Property="Tag" Value="True" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </WrapPanel>
+                            <UniformGrid Columns="2">
+                                <StackPanel Margin="{StaticResource Space.Right}">
+                                    <Label Content="Total de páginas" Target="{Binding ElementName=PageCountInput}" />
+                                    <TextBox x:Name="PageCountInput" Style="{StaticResource Field}" AutomationProperties.Name="Total de páginas"
+                                             Text="{Binding Total, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.HelpText="{Binding Error, TargetNullValue=''}" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <Label Content="Página atual" Target="{Binding ElementName=PageInput}" />
+                                    <TextBox x:Name="PageInput" Style="{StaticResource Field}" AutomationProperties.Name="Página atual"
+                                             IsEnabled="{Binding CanEditPage}"
+                                             Text="{Binding Page, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </UniformGrid>
+                            <Button HorizontalAlignment="Left" Content="Última página alcançada. Marcar como Lido?"
+                                    Style="{StaticResource Button.Secondary}" Visibility="{Binding AtLastPage, Converter={StaticResource VisibleWhen}}"
+                                    Command="{Binding ChangeStatusCommand}" CommandParameter="{x:Static enums:ReadingStatus.Read}" />
+                            <UniformGrid Columns="2" Visibility="{Binding HasStarted, Converter={StaticResource VisibleWhen}}">
+                                <StackPanel Margin="{StaticResource Space.Right}">
+                                    <Label Content="Início (dd/mm/aaaa)" Target="{Binding ElementName=StartInput}" />
+                                    <TextBox x:Name="StartInput" Style="{StaticResource Field}" AutomationProperties.Name="Data de início"
+                                             Text="{Binding Start, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel Visibility="{Binding IsRead, Converter={StaticResource VisibleWhen}}">
+                                    <Label Content="Conclusão (dd/mm/aaaa)" Target="{Binding ElementName=FinishInput}" />
+                                    <TextBox x:Name="FinishInput" Style="{StaticResource Field}" AutomationProperties.Name="Data de conclusão"
+                                             Text="{Binding Finish, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </UniformGrid>
+                            <TextBlock Style="{StaticResource Text.Meta}" Margin="0,8,0,0" Text="O total e as datas são opcionais. Apague a data sugerida se preferir deixá-la em branco." />
+                            <TextBlock Style="{StaticResource Text.Error}" Text="{Binding Error}" />
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}">

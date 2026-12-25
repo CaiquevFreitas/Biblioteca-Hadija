@@ -9,21 +9,50 @@ namespace BibliotecaHadija.Infrastructure.Persistence.Repositories;
 // O provedor SQLite executa E/S síncrona mesmo nas APIs Async.
 internal sealed class BookRepository(IDbContextFactory<LibraryDbContext> factory, CoverFiles files) : IBookRepository
 {
-    public Task<IReadOnlyList<BookDetails>> ListAsync(CancellationToken cancellationToken) =>
-        QueryAsync(null, cancellationToken);
+    public Task<IReadOnlyList<BookDetails>> SearchAsync(BookSearch search, CancellationToken cancellationToken) =>
+        QueryAsync(null, search, cancellationToken);
 
     public async Task<BookDetails?> GetAsync(long id, CancellationToken cancellationToken) =>
-        (await QueryAsync(id, cancellationToken)).SingleOrDefault();
+        (await QueryAsync(id, new(), cancellationToken)).SingleOrDefault();
 
-    private Task<IReadOnlyList<BookDetails>> QueryAsync(long? id, CancellationToken token) =>
+    private Task<IReadOnlyList<BookDetails>> QueryAsync(long? id, BookSearch search, CancellationToken token) =>
         Task.Run<IReadOnlyList<BookDetails>>(async () =>
         {
             await using var db = await factory.CreateDbContextAsync(token);
-            return await db.Books.AsNoTracking().AsSplitQuery()
-                .Where(b => id == null || b.Id == id)
-                .OrderBy(b => EF.Property<string>(b, "NormalizedTitle")).ThenBy(b => b.Id)
+            var query = db.Books.AsNoTracking().AsSplitQuery();
+            if (id.HasValue)
+                query = query.Where(b => b.Id == id);
+            var term = CatalogName.Normalize(search.Term);
+            if (term.Length > 0)
+            {
+                var byAuthor = from link in db.Set<BookAuthor>()
+                               join author in db.Set<Author>() on link.AuthorId equals author.Id
+                               where author.NormalizedName.Contains(term)
+                               select link.BookId;
+                query = query.Where(b => EF.Property<string>(b, "NormalizedTitle").Contains(term) || byAuthor.Contains(b.Id));
+            }
+            if (search.Status.HasValue)
+                query = query.Where(b => b.Status == search.Status);
+            if (search.FavoritesOnly)
+                query = query.Where(b => b.IsFavorite);
+            if (search.SeriesId.HasValue)
+                query = query.Where(b => b.SeriesId == search.SeriesId);
+            if (search.AuthorId.HasValue)
+                query = query.Where(b => db.Set<BookAuthor>().Any(a => a.BookId == b.Id && a.AuthorId == search.AuthorId));
+            if (search.GenreId.HasValue)
+                query = query.Where(b => db.Set<BookGenre>().Any(g => g.BookId == b.Id && g.GenreId == search.GenreId));
+
+            var ordered = search.Order switch
+            {
+                BookOrder.Newest => query.OrderByDescending(b => b.CreatedAt),
+                BookOrder.TitleDescending => query.OrderByDescending(b => EF.Property<string>(b, "NormalizedTitle")),
+                _ => query.OrderBy(b => EF.Property<string>(b, "NormalizedTitle"))
+            };
+            return await ordered.ThenBy(b => b.Id)
                 .Select(b => new BookDetails(b.Id, b.Title, b.CreatedAt, b.UpdatedAt)
                 {
+                    Reading = new ReadingProgress(b.Status, b.PageCount, b.CurrentPage, b.StartedAt, b.FinishedAt),
+                    IsFavorite = b.IsFavorite,
                     Authors = (from link in db.Set<BookAuthor>()
                                join a in db.Set<Author>() on link.AuthorId equals a.Id
                                where link.BookId == b.Id orderby a.NormalizedName
@@ -61,6 +90,15 @@ internal sealed class BookRepository(IDbContextFactory<LibraryDbContext> factory
                 {
                     entry.Property(b => b.Title).IsModified = true;
                     entry.Property(b => b.UpdatedAt).IsModified = true;
+                    entry.Property(b => b.IsFavorite).IsModified = true;
+                    if (input?.Reading is not null)
+                    {
+                        entry.Property(b => b.Status).IsModified = true;
+                        entry.Property(b => b.PageCount).IsModified = true;
+                        entry.Property(b => b.CurrentPage).IsModified = true;
+                        entry.Property(b => b.StartedAt).IsModified = true;
+                        entry.Property(b => b.FinishedAt).IsModified = true;
+                    }
                     if (input is not null)
                     {
                         entry.Property(b => b.SeriesId).IsModified = true;

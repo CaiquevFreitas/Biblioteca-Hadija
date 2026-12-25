@@ -30,6 +30,28 @@ public sealed class Book
     public DateTime CreatedAt { get; private set; }
     public DateTime UpdatedAt { get; private set; }
 
+    public ReadingProgress Reading => new(Status, PageCount, CurrentPage, StartedAt, FinishedAt);
+
+    public void SetReading(ReadingProgress reading, DateOnly today, bool confirmed = false)
+    {
+        if (Reading.RequiresConfirmation(reading.Status) && !confirmed)
+            throw new InvalidReadingException("Confirme a remoção dos dados de leitura antes de alterar o status.");
+
+        var valid = reading.Validate(today);
+        Status = valid.Status;
+        PageCount = valid.PageCount;
+        CurrentPage = valid.CurrentPage;
+        StartedAt = valid.StartedAt;
+        FinishedAt = valid.FinishedAt;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    public void ToggleFavorite()
+    {
+        IsFavorite = !IsFavorite;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
     public void Rename(string? title)
     {
         Title = ValidateTitle(title);

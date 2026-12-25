@@ -36,6 +36,7 @@ public partial class BookEditorViewModel : ObservableObject
     public LabelOption[] Genres { get; }
     public IReadOnlyList<CatalogItem> Series { get; }
     public ObservableCollection<CoverOption> Covers { get; }
+    public ReadingEditorViewModel Reading { get; }
 
     [ObservableProperty] private string _title;
     [ObservableProperty] private CatalogItem _selectedSeries;
@@ -48,6 +49,7 @@ public partial class BookEditorViewModel : ObservableObject
     {
         _dialogs = dialogs;
         _original = book;
+        Reading = new(book?.Reading ?? new(), dialogs);
         _title = book?.Title ?? "";
         _volume = book?.VolumeNumber?.ToString() ?? "";
         Authors = Options(CatalogKind.Author, book?.Authors);
@@ -60,7 +62,7 @@ public partial class BookEditorViewModel : ObservableObject
             catalog.Where(c => c.Kind == kind).Select(c => new LabelOption(c, links?.Any(l => l.Id == c.Id) == true)).ToArray();
     }
 
-    public bool IsDirty => Title != (_original?.Title ?? "") || Volume != (_original?.VolumeNumber?.ToString() ?? "") ||
+    public bool IsDirty => Reading.IsDirty || Title != (_original?.Title ?? "") || Volume != (_original?.VolumeNumber?.ToString() ?? "") ||
         SelectedSeries.Id != (_original?.Series?.Id ?? 0) || Authors.Concat(Genres).Any(o => o.Changed) ||
         Covers.Count != (_original?.Covers.Count ?? 0) ||
         Covers.Any(c => c.Choice.Import is not null || c.Primary != (c.Choice.Id == _original?.PrimaryCover?.Id));
@@ -80,7 +82,7 @@ public partial class BookEditorViewModel : ObservableObject
         }
         return new BookInput(Title, SelectedIds(Authors), SelectedIds(Genres),
             SelectedSeries.Id == 0 ? null : SelectedSeries.Id, volume, Covers.Select(c => c.Choice).ToArray(),
-            Covers.Count == 0 ? null : Covers.IndexOf(Covers.Single(c => c.Primary)));
+            Covers.Count == 0 ? null : Covers.IndexOf(Covers.Single(c => c.Primary)), Reading.ToProgress(), Reading.LossConfirmed);
     }
 
     private static long[] SelectedIds(LabelOption[] options) =>

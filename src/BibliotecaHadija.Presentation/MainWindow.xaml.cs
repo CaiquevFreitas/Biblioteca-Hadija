@@ -39,15 +39,23 @@ public partial class MainWindow : Window
         else if (viewModel.Page is LibraryPage.Editor or LibraryPage.Organization)
         {
             var name = viewModel.Page == LibraryPage.Organization ? "NameInput" : addingCover ? "AddCoverButton" :
-                viewModel.Editor?.VolumeError is not null ? "VolumeInput" : "TitleInput";
+                viewModel.Editor?.TitleError is not null ? "TitleInput" :
+                viewModel.Editor?.VolumeError is not null ? "VolumeInput" :
+                viewModel.Editor?.Reading.Error is not null ? "PageCountInput" : "TitleInput";
             if (PageHost.ContentTemplate?.FindName(name, PageHost) is Control input)
             {
                 input.Focus();
-                input.BringIntoView();
+                if (name == "PageCountInput" && PageHost.ContentTemplate.FindName("ReadingPanel", PageHost) is Border panel)
+                    panel.BringIntoView();
+                else
+                    input.BringIntoView();
             }
         }
         else if (BackButton.IsVisible)
             BackButton.Focus();
+        else if (viewModel.Page == LibraryPage.Library &&
+                 PageHost.ContentTemplate?.FindName("SearchInput", PageHost) is TextBox search)
+            search.Focus();
         else
             NewBookButton.Focus();
     }

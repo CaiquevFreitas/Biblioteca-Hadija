@@ -37,6 +37,24 @@
     <Thickness x:Key="Space.Panel">24</Thickness>
     <Thickness x:Key="Space.After">0,0,0,16</Thickness>
     <Thickness x:Key="Space.Before">0,16,0,0</Thickness>
+    <Thickness x:Key="Space.Right">0,0,12,0</Thickness>
+    <Style x:Key="Filter" TargetType="ComboBox">
+        <Setter Property="MinHeight" Value="38" />
+        <Setter Property="Padding" Value="8" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style x:Key="Filter.Catalog" TargetType="ComboBox" BasedOn="{StaticResource Filter}">
+        <Setter Property="ItemTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="TextSearch.TextPath" Value="Name" />
+        <Setter Property="SelectedValuePath" Value="Id" />
+        <Setter Property="ToolTip" Value="{Binding SelectedItem.Name, RelativeSource={RelativeSource Self}}" />
+    </Style>
     <Style x:Key="Card" TargetType="Border">
         <Setter Property="CornerRadius" Value="10" />
         <Setter Property="Padding" Value="{StaticResource Space.Panel}" />
@@ -184,6 +202,52 @@
     <Style x:Key="Button.Danger" TargetType="Button" BasedOn="{StaticResource Button.Primary}">
         <Setter Property="Background" Value="{DynamicResource Brush.Danger}" />
     </Style>
+    <Style x:Key="Button.Favorite" TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
+        <Setter Property="Padding" Value="8,4" />
+        <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+        <Setter Property="FontSize" Value="18" />
+        <Setter Property="Content" Value="&#xEB51;" />
+        <Setter Property="ToolTip" Value="{Binding FavoriteAction}" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding FavoriteAction}" />
+        <Setter Property="Command" Value="{Binding DataContext.ToggleFavoriteCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+        <Setter Property="CommandParameter" Value="{Binding}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Book.IsFavorite}" Value="True">
+                <Setter Property="Content" Value="&#xEB52;" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="ReadingStatus" TargetType="TextBlock" BasedOn="{StaticResource Text.Meta}">
+        <Setter Property="Text" Value="{Binding Status}" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Padding" Value="8,4" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Background}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Book.Reading.Status}" Value="Reading">
+                <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.Primary}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Book.Reading.Status}" Value="Read">
+                <Setter Property="Background" Value="{DynamicResource Brush.Success}" />
+                <Setter Property="Foreground" Value="{DynamicResource Brush.Surface}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="ReadingProgress" TargetType="ProgressBar">
+        <Setter Property="Height" Value="6" />
+        <Setter Property="Margin" Value="0,8,0,0" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Primary}" />
+        <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
+        <Setter Property="Value" Value="{Binding Book.Reading.Percentage, Mode=OneWay, TargetNullValue=0}" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding Progress}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Book.Reading.PageCount}" Value="{x:Null}">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
     <Style x:Key="Text.Section" TargetType="TextBlock" BasedOn="{StaticResource Text.Title}">
         <Setter Property="FontSize" Value="20" />
         <Setter Property="Margin" Value="0,0,0,8" />
@@ -205,6 +269,24 @@
                 <Setter Property="Foreground" Value="{DynamicResource Brush.Surface}" />
             </Trigger>
         </Style.Triggers>
+    </Style>
+    <Style x:Key="Button.Status" TargetType="Button" BasedOn="{StaticResource Button.Nav}">
+        <Setter Property="Command" Value="{Binding ChangeStatusCommand}" />
+        <Setter Property="ContentTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="Check" Text="✓" Margin="0,0,8,0" Visibility="Collapsed" />
+                        <TextBlock Text="{Binding}" />
+                    </StackPanel>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                            <Setter TargetName="Check" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
     <Style x:Key="Nav.Icon" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
