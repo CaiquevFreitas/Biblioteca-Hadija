@@ -1,45 +1,133 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:vm="clr-namespace:BibliotecaHadija.Presentation.ViewModels"
-                    xmlns:catalog="clr-namespace:BibliotecaHadija.Application.Catalog;assembly=BibliotecaHadija.Application">
-    <DataTemplate x:Key="Library">
+                    xmlns:vm="clr-namespace:BibliotecaHadija.Presentation.ViewModels">
+    <DataTemplate x:Key="BookCard">
         <Grid>
-            <StackPanel VerticalAlignment="Center">
-                <StackPanel.Style>
-                    <Style TargetType="StackPanel">
-                        <Setter Property="Visibility" Value="Collapsed" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding Books.Count}" Value="0">
-                                <Setter Property="Visibility" Value="Visible" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </StackPanel.Style>
-                <Image Source="{StaticResource LibraryMark}" Height="88" Margin="{StaticResource Space.After}" />
-                <TextBlock Text="Sua biblioteca está vazia" Style="{StaticResource Text.Heading}" TextAlignment="Center" />
-                <TextBlock Text="Escolha “Novo livro” para cadastrar o primeiro título." Style="{StaticResource Text.Status}" />
-            </StackPanel>
-            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-                <ItemsControl ItemsSource="{Binding Books}" ItemsPanel="{StaticResource Flow}" AutomationProperties.Name="Meus livros">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Button Style="{StaticResource Button.Book}" CommandParameter="{Binding}"
-                                    Command="{Binding DataContext.OpenBookCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                    AutomationProperties.Name="{Binding Book.Title}" ToolTip="{Binding Book.Title}">
-                                <StackPanel Width="144">
-                                    <ContentControl Style="{StaticResource Cover}" Content="{Binding Book.PrimaryCover.RelativePath}" />
-                                    <TextBlock Text="{Binding Book.Title}" Style="{StaticResource Text.Label}"
-                                               Height="42" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding Authors}" Style="{StaticResource Text.Meta}"
-                                               Height="36" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding Book.Id, StringFormat='Livro nº {0}'}" Style="{StaticResource Text.Meta}" />
-                                </StackPanel>
-                            </Button>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
+            <Button Style="{StaticResource Button.Book}" CommandParameter="{Binding}"
+                    Command="{Binding DataContext.OpenBookCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                    AutomationProperties.Name="{Binding Book.Title}" AutomationProperties.HelpText="{Binding Progress}"
+                    ToolTip="{Binding Book.Title}">
+                <StackPanel Width="144">
+                    <ContentControl Style="{StaticResource Cover}" Content="{Binding Book.PrimaryCover.RelativePath}" />
+                    <TextBlock Text="{Binding Book.Title}" Style="{StaticResource Text.Label}" Height="42" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Authors}" Style="{StaticResource Text.Meta}" MaxHeight="36" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Book.Id, StringFormat='Livro nº {0}'}" Style="{StaticResource Text.Meta}" />
+                    <TextBlock Style="{StaticResource ReadingStatus}" Margin="0,8,0,4" />
+                    <TextBlock Style="{StaticResource Text.Meta}" Text="{Binding Progress}" />
+                    <ProgressBar Style="{StaticResource ReadingProgress}" />
+                </StackPanel>
+            </Button>
+            <Button Style="{StaticResource Button.Favorite}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,20,20,0" />
         </Grid>
+    </DataTemplate>
+
+    <DataTemplate x:Key="Home">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel>
+                <DockPanel Margin="{StaticResource Space.After}">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Content="Ver biblioteca"
+                            Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:LibraryPage.Library}" />
+                    <TextBlock Text="Leituras em andamento" Style="{StaticResource Text.Section}" Margin="0" />
+                </DockPanel>
+                <StackPanel x:Name="EmptyHome" Visibility="Collapsed" Margin="{StaticResource Space.Panel}">
+                    <Image Source="{StaticResource LibraryMark}" Height="88" Margin="{StaticResource Space.After}" />
+                    <TextBlock Text="Nenhuma leitura em andamento" Style="{StaticResource Text.Heading}" TextAlignment="Center" />
+                    <TextBlock Text="Selecione Lendo ao cadastrar ou editar um livro para acompanhá-lo aqui." Style="{StaticResource Text.Status}" />
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding InProgress}" ItemTemplate="{StaticResource BookCard}"
+                              ItemsPanel="{StaticResource Flow}" AutomationProperties.Name="Leituras em andamento" />
+            </StackPanel>
+        </ScrollViewer>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding InProgress.Count}" Value="0">
+                <Setter TargetName="EmptyHome" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <DataTemplate x:Key="Library">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="{StaticResource Space.Right}">
+                        <Label Content="_Título ou autor" Target="{Binding ElementName=SearchInput}" />
+                        <DockPanel>
+                            <Button Content="×" Style="{StaticResource Button.Secondary}" DockPanel.Dock="Right"
+                                    AutomationProperties.Name="Limpar pesquisa" ToolTip="Limpar pesquisa" Command="{Binding ClearTermCommand}" />
+                            <TextBox Style="{StaticResource Field}" x:Name="SearchInput" AutomationProperties.Name="Título ou autor"
+                                     VerticalAlignment="Center" TextWrapping="NoWrap" Text="{Binding Filters.Term, UpdateSourceTrigger=PropertyChanged}" />
+                        </DockPanel>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1">
+                        <Label Content="Ordenar por" Target="{Binding ElementName=OrderInput}" />
+                        <ComboBox Style="{StaticResource Filter}" x:Name="OrderInput" VerticalAlignment="Center" Margin="0,4,0,0"
+                                  SelectedIndex="{Binding Filters.OrderIndex}" AutomationProperties.Name="Ordenar por">
+                            <ComboBoxItem>Título A–Z</ComboBoxItem>
+                            <ComboBoxItem>Título Z–A</ComboBoxItem>
+                            <ComboBoxItem>Cadastro mais recente</ComboBoxItem>
+                        </ComboBox>
+                    </StackPanel>
+                </Grid>
+                <UniformGrid Columns="4">
+                    <StackPanel Margin="{StaticResource Space.Right}">
+                        <Label Content="Status" Target="{Binding ElementName=StatusInput}" />
+                        <ComboBox Style="{StaticResource Filter}" x:Name="StatusInput" SelectedIndex="{Binding Filters.StatusIndex}" AutomationProperties.Name="Status">
+                            <ComboBoxItem>Todos</ComboBoxItem>
+                            <ComboBoxItem>Não iniciado</ComboBoxItem>
+                            <ComboBoxItem>Lendo</ComboBoxItem>
+                            <ComboBoxItem>Lido</ComboBoxItem>
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel Margin="{StaticResource Space.Right}">
+                        <Label Content="Autor" Target="{Binding ElementName=AuthorInput}" />
+                        <ComboBox Style="{StaticResource Filter.Catalog}" x:Name="AuthorInput" ItemsSource="{Binding Filters.Authors}"
+                                  SelectedValue="{Binding Filters.AuthorId}" AutomationProperties.Name="Autor" />
+                    </StackPanel>
+                    <StackPanel Margin="{StaticResource Space.Right}">
+                        <Label Content="Gênero" Target="{Binding ElementName=GenreInput}" />
+                        <ComboBox Style="{StaticResource Filter.Catalog}" x:Name="GenreInput" ItemsSource="{Binding Filters.Genres}"
+                                  SelectedValue="{Binding Filters.GenreId}" AutomationProperties.Name="Gênero" />
+                    </StackPanel>
+                    <StackPanel>
+                        <Label Content="Coleção ou série" Target="{Binding ElementName=SeriesInput}" />
+                        <ComboBox Style="{StaticResource Filter.Catalog}" x:Name="SeriesInput" ItemsSource="{Binding Filters.Series}"
+                                  SelectedValue="{Binding Filters.SeriesId}" AutomationProperties.Name="Coleção ou série" />
+                    </StackPanel>
+                </UniformGrid>
+                <DockPanel Margin="0,8,0,12">
+                    <CheckBox Content="Somente _favoritos" IsChecked="{Binding Filters.FavoritesOnly}" VerticalAlignment="Center" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Style="{StaticResource Button.Secondary}" Content="_Limpar filtros" Command="{Binding ClearFiltersCommand}" />
+                        <Button Style="{StaticResource Button.Primary}" IsDefault="True" Command="{Binding SearchCommand}" AutomationProperties.Name="Pesquisar">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Nav.Icon}" Text="&#xE721;" />
+                                <AccessText Text="_Pesquisar" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </DockPanel>
+                <StackPanel x:Name="EmptyLibrary" Visibility="Collapsed" Margin="{StaticResource Space.Before}">
+                    <Image Source="{StaticResource LibraryMark}" Height="64" Margin="{StaticResource Space.After}" />
+                    <TextBlock x:Name="EmptyTitle" Text="Sua biblioteca está vazia" Style="{StaticResource Text.Heading}" TextAlignment="Center" />
+                    <TextBlock x:Name="EmptyHint" Text="Escolha “Novo livro” para cadastrar o primeiro título." Style="{StaticResource Text.Status}" />
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding Books}" ItemTemplate="{StaticResource BookCard}"
+                              ItemsPanel="{StaticResource Flow}" AutomationProperties.Name="Meus livros" />
+            </StackPanel>
+        </ScrollViewer>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Books.Count}" Value="0">
+                <Setter TargetName="EmptyLibrary" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsFiltered}" Value="True">
+                <Setter TargetName="EmptyTitle" Property="Text" Value="Nenhum livro encontrado" />
+                <Setter TargetName="EmptyHint" Property="Text" Value="Altere a pesquisa ou limpe os filtros para ver todos os livros." />
+            </DataTrigger>
+        </DataTemplate.Triggers>
     </DataTemplate>
 
     <DataTemplate x:Key="Details">
@@ -50,6 +138,10 @@
                         <ContentControl DockPanel.Dock="Left" Content="{Binding Book.PrimaryCover.RelativePath}"
                                         Style="{StaticResource Cover.Large}" VerticalAlignment="Top" Margin="0,0,24,0" />
                         <StackPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource Button.Favorite}" />
+                                <TextBlock Style="{StaticResource ReadingStatus}" />
+                            </DockPanel>
                             <TextBlock Text="{Binding Book.Id, StringFormat='Livro nº {0}'}" Style="{StaticResource Text.Meta}" />
                             <TextBlock Text="{Binding Book.Title}" Style="{StaticResource Text.Heading}" Margin="0,8,0,0" />
                             <TextBlock Text="Autores" Style="{StaticResource Text.Label}" />
@@ -62,6 +154,12 @@
                                        Style="{StaticResource Text.Meta}" Margin="{StaticResource Space.Before}" />
                         </StackPanel>
                     </DockPanel>
+                    <StackPanel Margin="{StaticResource Space.Before}">
+                        <TextBlock Style="{StaticResource Text.Section}" Text="Leitura" />
+                        <TextBlock Text="{Binding Progress}" />
+                        <ProgressBar Style="{StaticResource ReadingProgress}" />
+                        <TextBlock Style="{StaticResource Text.Meta}" Text="{Binding Dates}" Margin="0,8,0,0" />
+                    </StackPanel>
                     <ItemsControl ItemsSource="{Binding Book.Covers}" ItemsPanel="{StaticResource Flow}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>

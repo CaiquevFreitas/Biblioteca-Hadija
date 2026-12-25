@@ -1,6 +1,7 @@
 using System.Windows;
 using BibliotecaHadija.Application.Books;
 using BibliotecaHadija.Application.Catalog;
+using BibliotecaHadija.Domain.Enums;
 using Microsoft.Win32;
 
 namespace BibliotecaHadija.Presentation.Services;
@@ -11,6 +12,7 @@ public interface IBookDialogs
     bool ConfirmRemoval(CatalogItem item);
     bool ConfirmDiscard();
     bool ConfirmCoverRemoval();
+    bool ConfirmReadingChange(ReadingStatus status);
     string? ChooseCover();
 }
 
@@ -30,6 +32,12 @@ internal sealed class BookDialogs : IBookDialogs
 
     public bool ConfirmDiscard() =>
         Confirm("Descartar as alterações não salvas?", "Sair da edição");
+
+    public bool ConfirmReadingChange(ReadingStatus status) =>
+        Confirm(status == ReadingStatus.NotStarted
+            ? "Voltar a Não iniciado? A página atual voltará a zero e as datas de leitura serão apagadas. O total de páginas será mantido."
+            : "Voltar a Lendo? A data de conclusão será apagada. A página atual e o início serão mantidos.",
+            "Alterar status de leitura");
 
     public string? ChooseCover()
     {

@@ -19,6 +19,7 @@ internal sealed class BookConfiguration : IEntityTypeConfiguration<Book>
             table.HasCheckConstraint("CK_Books_Volume",
                 "VolumeNumber IS NULL OR (SeriesId IS NOT NULL AND VolumeNumber > 0)");
         });
+        book.Ignore(b => b.Reading);
         book.Property(b => b.Title).HasMaxLength(Book.MaxTitleLength);
         book.Property<string>("NormalizedTitle").IsRequired();
         book.Property(b => b.CurrentPage).HasDefaultValue(0);

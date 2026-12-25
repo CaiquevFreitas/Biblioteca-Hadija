@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using BibliotecaHadija.Application.Books;
 using BibliotecaHadija.Application.Catalog;
+using BibliotecaHadija.Domain.Entities;
+using BibliotecaHadija.Domain.Enums;
 using BibliotecaHadija.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +19,90 @@ public sealed class OrganizationTests : IDisposable
         var services = new ServiceCollection().AddLibrary(_root.FullName).BuildServiceProvider();
         await services.GetRequiredService<LibraryStorage>().InitializeAsync();
         return services;
+    }
+
+    [Fact]
+    public async Task SearchCombinesAllFiltersAndPreservesReadingAndFavoriteAcrossSessions()
+    {
+        var date = new DateOnly(2020, 1, 1);
+        var input = new BookInput("Águas", [1, 2], [1, 2], 1, 2, [], null, new(ReadingStatus.Reading, 300, 120, date));
+        long id;
+        using (var first = await OpenAsync())
+        {
+            var catalog = first.GetRequiredService<CatalogService>();
+            foreach (var kind in Enum.GetValues<CatalogKind>())
+            {
+                await catalog.SaveAsync(kind, null, "Lúcia");
+                await catalog.SaveAsync(kind, null, "Íris");
+            }
+            var service = first.GetRequiredService<BookService>();
+            id = await service.SaveAsync(null, input);
+            await service.ToggleFavoriteAsync(id);
+            await service.SaveAsync(null, input);
+            await service.CreateAsync("Sol");
+        }
+
+        using var restart = await OpenAsync();
+        var books = restart.GetRequiredService<BookService>();
+        var filter = new BookSearch("  iRiS ", ReadingStatus.Reading, 1, 2, 1, true);
+        var match = Assert.Single(await books.SearchAsync(filter));
+        Assert.Equal(id, match.Id);
+        Assert.True(match.IsFavorite);
+        Assert.Equal(input.Reading, match.Reading);
+        Assert.Equal(40m, match.Reading.Percentage);
+        Assert.Equal(2, (await books.SearchAsync(new("gUAs"))).Count);
+        Assert.Equal(2, (await books.SearchAsync(new("lucia"))).Count);
+        foreach (var mismatch in new[]
+        {
+            filter with { Term = "%" }, filter with { Status = ReadingStatus.Read },
+            filter with { AuthorId = 3 }, filter with { GenreId = 3 }, filter with { SeriesId = 2 }
+        })
+            Assert.Empty(await books.SearchAsync(mismatch));
+
+        await books.SaveAsync(id, input with { Reading = new(ReadingStatus.Read, 300, 120, date, date) });
+        var read = await books.GetAsync(id);
+        Assert.Equal(300, read.Reading.CurrentPage);
+        Assert.Equal(date, read.Reading.FinishedAt);
+        Assert.True(read.IsFavorite);
+        await books.ToggleFavoriteAsync(id);
+        Assert.Empty(await books.SearchAsync(new(FavoritesOnly: true)));
+        await books.SaveAsync(id, input with { Reading = new(PageCount: 300), ReadingLossConfirmed = true });
+        Assert.Equal(new ReadingProgress(PageCount: 300), (await books.GetAsync(id)).Reading);
+    }
+
+    [Fact]
+    public async Task UnknownTotalSurvivesRenameAndRejectedUpdates()
+    {
+        using var services = await OpenAsync();
+        var books = services.GetRequiredService<BookService>();
+        var progress = new ReadingProgress(ReadingStatus.Reading, CurrentPage: 120);
+        var input = new BookInput("Luz", [], [], null, null, [], null, progress);
+        var id = await books.SaveAsync(null, input);
+        await books.UpdateAsync(id, "Luar");
+        await Assert.ThrowsAsync<InvalidReadingException>(() =>
+            books.SaveAsync(id, input with { Reading = progress with { PageCount = 119 } }));
+        await Assert.ThrowsAsync<InvalidReadingException>(() =>
+            books.SaveAsync(id, input with { Reading = new() }));
+        var saved = await books.GetAsync(id);
+        Assert.Equal("Luar", saved.Title);
+        Assert.Equal(progress, saved.Reading);
+        Assert.Null(saved.Reading.Percentage);
+    }
+
+    [Fact]
+    public async Task AllSortsBreakTiesByAscendingId()
+    {
+        using var services = await OpenAsync();
+        var books = services.GetRequiredService<BookService>();
+        await books.CreateAsync("Água");
+        await books.CreateAsync("Zebra");
+        await books.CreateAsync("agua");
+        await using var db = services.GetRequiredService<IDbContextFactory<LibraryDbContext>>().CreateDbContext();
+        await db.Books.ExecuteUpdateAsync(s => s.SetProperty(b => b.CreatedAt, new DateTime(2020, 1, 1)));
+        await db.Books.Where(b => b.Id == 3).ExecuteUpdateAsync(s => s.SetProperty(b => b.CreatedAt, new DateTime(2021, 1, 1)));
+        Assert.Equal([1L, 3, 2], (await books.ListAsync()).Select(b => b.Id));
+        Assert.Equal([2L, 1, 3], (await books.SearchAsync(new(Order: BookOrder.TitleDescending))).Select(b => b.Id));
+        Assert.Equal([3L, 1, 2], (await books.SearchAsync(new(Order: BookOrder.Newest))).Select(b => b.Id));
     }
 
     [Fact]

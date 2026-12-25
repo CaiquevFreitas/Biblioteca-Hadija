@@ -1,10 +1,32 @@
 using BibliotecaHadija.Application.Books;
 using BibliotecaHadija.Domain.Entities;
+using BibliotecaHadija.Domain.Enums;
 
 namespace BibliotecaHadija.Application.Tests;
 
 public class BookServiceTests
 {
+    [Fact]
+    public async Task InvalidReadingAndUnconfirmedResetCannotBeSaved()
+    {
+        var repository = new TestRepository();
+        var service = new BookService(repository);
+        var input = new BookInput("Anterior", [], [], null, null, [], null, new(ReadingStatus.Reading, 300, 120));
+        await service.SaveAsync(1, input);
+        await Assert.ThrowsAsync<InvalidReadingException>(() =>
+            service.SaveAsync(1, input with { Reading = new(ReadingStatus.Reading, 300, 301) }));
+        var reset = input with { Reading = new(PageCount: 300) };
+        await Assert.ThrowsAsync<InvalidReadingException>(() => service.SaveAsync(1, reset));
+        Assert.Equal(1, repository.Writes);
+        await service.SaveAsync(1, reset with { ReadingLossConfirmed = true });
+        Assert.Equal(2, repository.Writes);
+        await Assert.ThrowsAsync<BookNotFoundException>(() => service.ToggleFavoriteAsync(2));
+        Assert.Throws<System.ComponentModel.DataAnnotations.ValidationException>(() =>
+        {
+            _ = service.SearchAsync(new(AuthorId: -1));
+        });
+    }
+
     [Fact]
     public async Task DuplicateLinksAndInvalidPrimaryAreRejectedBeforeSaving()
     {
@@ -96,7 +118,7 @@ public class BookServiceTests
             return Task.FromResult(id == 1);
         }
 
-        public Task<IReadOnlyList<BookDetails>> ListAsync(CancellationToken cancellationToken) =>
+        public Task<IReadOnlyList<BookDetails>> SearchAsync(BookSearch search, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
     }
 }

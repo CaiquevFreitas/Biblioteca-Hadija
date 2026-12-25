@@ -6,7 +6,24 @@ namespace BibliotecaHadija.Application.Books;
 public sealed class BookService(IBookRepository repository)
 {
     public Task<IReadOnlyList<BookDetails>> ListAsync(CancellationToken cancellationToken = default) =>
-        repository.ListAsync(cancellationToken);
+        SearchAsync(new(), cancellationToken);
+
+    public Task<IReadOnlyList<BookDetails>> SearchAsync(BookSearch search, CancellationToken cancellationToken = default)
+    {
+        if (!Enum.IsDefined(search.Order) || search.Status is { } status && !Enum.IsDefined(status) ||
+            search.AuthorId is <= 0 || search.GenreId is <= 0 || search.SeriesId is <= 0 ||
+            search.Term.Contains('\0') || !System.Text.Unicode.Utf16.IsValid(search.Term))
+            throw new ValidationException("Confira o texto da pesquisa e os filtros selecionados.");
+
+        return repository.SearchAsync(search, cancellationToken);
+    }
+
+    public async Task ToggleFavoriteAsync(long id, CancellationToken cancellationToken = default)
+    {
+        var book = await FindAsync(id, cancellationToken);
+        book.ToggleFavorite();
+        await repository.SaveAsync(book, null, cancellationToken);
+    }
 
     public async Task<BookDetails> GetAsync(long id, CancellationToken cancellationToken = default) =>
         await repository.GetAsync(id, cancellationToken) ?? throw new BookNotFoundException();
@@ -32,6 +49,8 @@ public sealed class BookService(IBookRepository repository)
         if (id.HasValue)
             book.Rename(input.Title);
         book.SetSeries(input.SeriesId, input.VolumeNumber);
+        if (input.Reading is { } reading)
+            book.SetReading(reading, DateOnly.FromDateTime(DateTime.Today), input.ReadingLossConfirmed);
         ValidateLinks(input.AuthorIds);
         ValidateLinks(input.GenreIds);
 

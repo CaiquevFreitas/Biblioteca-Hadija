@@ -2,13 +2,14 @@ using System.ComponentModel.DataAnnotations;
 using BibliotecaHadija.Application.Books;
 using BibliotecaHadija.Application.Catalog;
 using BibliotecaHadija.Domain.Entities;
+using BibliotecaHadija.Domain.Enums;
 using BibliotecaHadija.Presentation.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace BibliotecaHadija.Presentation.ViewModels;
 
-public enum LibraryPage { Library, Organization, Details, Editor }
+public enum LibraryPage { Home, Library, Organization, Details, Editor }
 
 public sealed record BookCard(BookDetails Book)
 {
@@ -17,6 +18,19 @@ public sealed record BookCard(BookDetails Book)
     public string Series => (Book.Series?.Name ?? "Sem coleção ou série") +
         (Book.VolumeNumber is int volume ? $" · Volume {volume}" : "");
     public DateTime LocalCreatedAt => Book.CreatedAt.ToLocalTime();
+    public string Status => Book.Reading.Status switch
+    {
+        ReadingStatus.Read => "Lido",
+        ReadingStatus.Reading => "Lendo",
+        _ => "Não iniciado"
+    };
+    public string FavoriteAction => Book.IsFavorite ? "Remover dos favoritos" : "Adicionar aos favoritos";
+    public string Progress => Book.Reading.Percentage is decimal percent
+        ? $"{Book.Reading.CurrentPage} de {Book.Reading.PageCount} · {percent:0.#}%"
+        : $"Página {Book.Reading.CurrentPage} · total desconhecido";
+    public string Dates => $"Início em {DateLabel(Book.Reading.StartedAt)}   ·   Conclusão em {DateLabel(Book.Reading.FinishedAt)}";
+
+    private static string DateLabel(DateOnly? date) => date?.ToString("dd'/'MM'/'yyyy") ?? "—";
 
     private static string Names(IReadOnlyList<BookLabel> items, string fallback) =>
         items.Count == 0 ? fallback : string.Join(", ", items.Select(i => i.Name));
@@ -27,6 +41,11 @@ public partial class MainWindowViewModel(BookService books, CatalogService catal
 {
     public OrganizationViewModel Organization { get; } = new(dialogs);
     public CoverService CoverService => covers;
+    private LibraryPage _returnPage;
+    private BookSearch _applied = new();
+    [ObservableProperty] private BookSearchViewModel _filters = new([], new());
+    [ObservableProperty] private IReadOnlyList<BookCard> _inProgress = [];
+    [ObservableProperty] private bool _isFiltered;
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Heading))]
     private LibraryPage _page;
@@ -42,6 +61,7 @@ public partial class MainWindowViewModel(BookService books, CatalogService catal
     public bool IsAvailable => !IsBusy;
     public string Heading => Page switch
     {
+        LibraryPage.Home => "Início",
         LibraryPage.Editor => Editor?.Id == null ? "Novo livro" : "Editar livro",
         LibraryPage.Details => "Detalhes do livro",
         LibraryPage.Organization => "Organização",
@@ -58,6 +78,8 @@ public partial class MainWindowViewModel(BookService books, CatalogService catal
         Organization.Reset();
         Editor = null;
         Selected = null;
+        _returnPage = page;
+        Filters = new(Organization.Catalog, _applied);
         if (!LoadFailed)
             Error = null;
         Page = page;
@@ -88,7 +110,7 @@ public partial class MainWindowViewModel(BookService books, CatalogService catal
         if (Page == LibraryPage.Details)
             Selected = null;
         Editor = null;
-        Page = Selected is null ? LibraryPage.Library : LibraryPage.Details;
+        Page = Selected is null ? _returnPage : LibraryPage.Details;
         Error = null;
     }
 
@@ -105,17 +127,50 @@ public partial class MainWindowViewModel(BookService books, CatalogService catal
         finally { IsBusy = false; }
     }
 
+    [RelayCommand]
+    private Task SearchAsync() => ApplyAsync(Filters.ToSearch());
+
+    [RelayCommand]
+    private Task ClearFiltersAsync() => ApplyAsync(new());
+
+    [RelayCommand]
+    private Task ClearTermAsync() => ApplyAsync(Filters.ToSearch() with { Term = "" });
+
+    private async Task ApplyAsync(BookSearch search)
+    {
+        IsBusy = true;
+        Error = null;
+        try
+        {
+            await QueryAsync(search);
+            Filters = new(Organization.Catalog, search);
+        }
+        catch (ValidationException ex) { Error = ex.Message; }
+        catch (Exception) { Error = "Não foi possível pesquisar. Confira o acesso ao disco e tente novamente."; }
+        finally { IsBusy = false; }
+    }
+
+    private async Task QueryAsync(BookSearch search)
+    {
+        Books = (await books.SearchAsync(search)).Select(b => new BookCard(b)).ToArray();
+        _applied = search;
+        IsFiltered = search != new BookSearch(Order: search.Order);
+    }
+
     private async Task RefreshAsync(long? selectedId = null)
     {
         try
         {
             var entries = await catalog.ListAsync();
-            var cards = (await books.ListAsync()).Select(b => new BookCard(b)).ToArray();
             Organization.Refresh(entries);
-            Books = cards;
-            Selected = cards.FirstOrDefault(b => b.Book.Id == selectedId);
+            Filters = new(entries, _applied);
+            await QueryAsync(Filters.ToSearch());
+            InProgress = IsFiltered
+                ? (await books.SearchAsync(new(Status: ReadingStatus.Reading))).Select(b => new BookCard(b)).ToArray()
+                : Books.Where(c => c.Book.Reading.Status == ReadingStatus.Reading).ToArray();
+            Selected = selectedId is long id ? new BookCard(await books.GetAsync(id)) : null;
             if (Page != LibraryPage.Organization)
-                Page = Selected is null ? LibraryPage.Library : LibraryPage.Details;
+                Page = Selected is null ? _returnPage : LibraryPage.Details;
             LoadFailed = false;
         }
         catch (Exception)
@@ -148,11 +203,19 @@ public partial class MainWindowViewModel(BookService books, CatalogService catal
         {
             var id = await books.SaveAsync(draft.Id, draft.ToInput());
             Editor = null;
-            Page = LibraryPage.Library;
+            Page = _returnPage;
             await RefreshAsync(id);
         }
         catch (InvalidTitleException ex) { draft.TitleError = ex.Message; }
         catch (InvalidVolumeException ex) { draft.VolumeError = ex.Message; }
+        catch (InvalidReadingException ex) { draft.Reading.Error = ex.Message; }
+    });
+
+    [RelayCommand]
+    private Task ToggleFavoriteAsync(BookCard card) => RunAsync(async () =>
+    {
+        await books.ToggleFavoriteAsync(card.Book.Id);
+        await RefreshAsync(Selected?.Book.Id);
     });
 
     [RelayCommand]
@@ -163,7 +226,7 @@ public partial class MainWindowViewModel(BookService books, CatalogService catal
             {
                 await books.DeleteAsync(card.Book.Id, confirmed: true);
                 Selected = null;
-                Page = LibraryPage.Library;
+                Page = _returnPage;
                 await RefreshAsync();
             });
     }
