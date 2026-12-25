@@ -11,6 +11,9 @@ public interface IBookDialogs
     bool ConfirmDeletion(BookDetails book);
     bool ConfirmRemoval(CatalogItem item);
     bool ConfirmDiscard();
+    bool ConfirmRatingChange();
+    bool ConfirmRatingRemoval();
+    bool ConfirmDeactivation(CatalogItem item);
     bool ConfirmCoverRemoval();
     bool ConfirmReadingChange(ReadingStatus status);
     string? ChooseCover();
@@ -19,7 +22,16 @@ public interface IBookDialogs
 internal sealed class BookDialogs : IBookDialogs
 {
     public bool ConfirmDeletion(BookDetails book) =>
-        Confirm($"Excluir o livro nº {book.Id}, “{book.Title}”, e suas capas da biblioteca? Os arquivos originais serão preservados. Esta ação não pode ser desfeita.", "Excluir livro");
+        Confirm($"Excluir o livro nº {book.Id}, “{book.Title}”, suas capas, textos e avaliação? Os arquivos originais serão preservados. Esta ação não pode ser desfeita.", "Excluir livro");
+
+    public bool ConfirmRatingChange() =>
+        Confirm("Salvar no novo modo? As notas da avaliação anterior serão substituídas.", "Alterar modo de avaliação");
+
+    public bool ConfirmRatingRemoval() =>
+        Confirm("Remover a avaliação e suas notas? A resenha será preservada.", "Remover avaliação");
+
+    public bool ConfirmDeactivation(CatalogItem item) =>
+        Confirm($"Desativar “{item.Name}”? O critério ficará indisponível para novas avaliações. As avaliações existentes serão preservadas.", "Desativar critério");
 
     public bool ConfirmRemoval(CatalogItem item)
     {

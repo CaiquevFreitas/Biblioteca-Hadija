@@ -151,6 +151,16 @@
                             <TextBlock Style="{StaticResource Text.Error}" Text="{Binding Error}" />
                         </StackPanel>
                     </Border>
+                    <Border Style="{StaticResource Card}" Margin="{StaticResource Space.After}">
+                        <StackPanel>
+                            <Label Content="Sinopse" Target="{Binding ElementName=SynopsisInput}" />
+                            <TextBox x:Name="SynopsisInput" Style="{StaticResource Field}" AcceptsReturn="True" MinLines="3"
+                                     Text="{Binding Synopsis, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Sinopse" />
+                            <Label Content="Resenha pessoal" Target="{Binding ElementName=ReviewInput}" />
+                            <TextBox x:Name="ReviewInput" Style="{StaticResource Field}" AcceptsReturn="True" MinLines="3"
+                                     Text="{Binding Review, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Resenha pessoal" />
+                        </StackPanel>
+                    </Border>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <DockPanel>

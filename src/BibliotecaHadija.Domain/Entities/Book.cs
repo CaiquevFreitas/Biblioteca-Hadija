@@ -52,6 +52,17 @@ public sealed class Book
         UpdatedAt = DateTime.UtcNow;
     }
 
+    public void SetTexts(string? synopsis, string? review)
+    {
+        foreach (var text in new[] { synopsis, review })
+            if (text is not null && (text.Contains('\0') || !System.Text.Unicode.Utf16.IsValid(text)))
+                throw new ValidationException("Remova os caracteres inválidos da sinopse ou da resenha.");
+
+        Synopsis = string.IsNullOrWhiteSpace(synopsis) ? null : synopsis;
+        Review = string.IsNullOrWhiteSpace(review) ? null : review;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
     public void Rename(string? title)
     {
         Title = ValidateTitle(title);

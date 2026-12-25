@@ -252,6 +252,29 @@
         <Setter Property="FontSize" Value="20" />
         <Setter Property="Margin" Value="0,0,0,8" />
     </Style>
+    <Style x:Key="Indicators" TargetType="ItemsControl">
+        <Setter Property="Margin" Value="{StaticResource Space.After}" />
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <UniformGrid Columns="3" />
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="ItemTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <Border Style="{StaticResource Card}" Margin="4" Padding="16,12">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Text.Meta}" Text="{Binding Label}" />
+                            <TextBlock Style="{StaticResource Text.Heading}" Margin="0" Text="{Binding Value}"
+                                       Foreground="{DynamicResource Brush.Primary}" />
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <Style x:Key="Text.Label" TargetType="TextBlock">
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Margin" Value="0,12,0,4" />

@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using BibliotecaHadija.Application.Books;
 using BibliotecaHadija.Application.Catalog;
+using BibliotecaHadija.Application.Ratings;
+using BibliotecaHadija.Application.Statistics;
 using BibliotecaHadija.Domain.Entities;
 using BibliotecaHadija.Domain.Enums;
 using BibliotecaHadija.Presentation.Services;
@@ -9,7 +11,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace BibliotecaHadija.Presentation.ViewModels;
 
-public enum LibraryPage { Home, Library, Organization, Details, Editor }
+public enum LibraryPage { Home, Library, Organization, History, Statistics, Details, Editor, Rating }
 
 public sealed record BookCard(BookDetails Book)
 {
@@ -18,6 +20,11 @@ public sealed record BookCard(BookDetails Book)
     public string Series => (Book.Series?.Name ?? "Sem coleção ou série") +
         (Book.VolumeNumber is int volume ? $" · Volume {volume}" : "");
     public DateTime LocalCreatedAt => Book.CreatedAt.ToLocalTime();
+    public string RatingAction => Book.Rating is null ? "Avaliar livro" : "Editar avaliação";
+    public string RatingLabel => Book.Rating is { } rating
+        ? $"{RatingEditorViewModel.Format(rating.FinalScore)} / 10 · {(rating.Mode == RatingMode.Direct ? "Nota direta" : "Por critérios")}"
+        : "Sem avaliação";
+    public IReadOnlyList<string> Marks { get; init; } = [];
     public string Status => Book.Reading.Status switch
     {
         ReadingStatus.Read => "Lido",
@@ -37,7 +44,7 @@ public sealed record BookCard(BookDetails Book)
 }
 
 public partial class MainWindowViewModel(BookService books, CatalogService catalog, CoverService covers,
-    IBookDialogs dialogs) : ObservableObject
+    IBookDialogs dialogs, RatingService ratings, IStatisticsQuery statistics) : ObservableObject
 {
     public OrganizationViewModel Organization { get; } = new(dialogs);
     public CoverService CoverService => covers;
@@ -46,6 +53,8 @@ public partial class MainWindowViewModel(BookService books, CatalogService catal
     [ObservableProperty] private BookSearchViewModel _filters = new([], new());
     [ObservableProperty] private IReadOnlyList<BookCard> _inProgress = [];
     [ObservableProperty] private bool _isFiltered;
+    [ObservableProperty] private RatingEditorViewModel? _ratingEditor;
+    [ObservableProperty] private SummaryViewModel _summary = new(new(0, 0, 0, 0, 0, null, []));
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Heading))]
     private LibraryPage _page;
@@ -64,11 +73,15 @@ public partial class MainWindowViewModel(BookService books, CatalogService catal
         LibraryPage.Home => "Início",
         LibraryPage.Editor => Editor?.Id == null ? "Novo livro" : "Editar livro",
         LibraryPage.Details => "Detalhes do livro",
+        LibraryPage.History => "Histórico",
+        LibraryPage.Statistics => "Estatísticas",
+        LibraryPage.Rating => "Avaliação do livro",
         LibraryPage.Organization => "Organização",
         _ => "Minha biblioteca"
     };
 
-    public bool CanClose() => !IsBusy && (!(Editor?.IsDirty == true || Organization.IsDirty) || dialogs.ConfirmDiscard());
+    public bool CanClose() => !IsBusy && (!(Editor?.IsDirty == true || Organization.IsDirty ||
+        RatingEditor?.IsDirty == true) || dialogs.ConfirmDiscard());
 
     [RelayCommand]
     private void Navigate(LibraryPage page)
@@ -77,6 +90,7 @@ public partial class MainWindowViewModel(BookService books, CatalogService catal
             return;
         Organization.Reset();
         Editor = null;
+        RatingEditor = null;
         Selected = null;
         _returnPage = page;
         Filters = new(Organization.Catalog, _applied);
@@ -86,11 +100,67 @@ public partial class MainWindowViewModel(BookService books, CatalogService catal
     }
 
     [RelayCommand]
-    private void OpenBook(BookCard card)
+    private async Task OpenBookAsync(long id)
+    {
+        IsBusy = true;
+        Error = null;
+        try
+        {
+            Selected = await GetCardAsync(id);
+            Page = LibraryPage.Details;
+        }
+        catch (BookNotFoundException ex) { Error = ex.Message; }
+        catch (Exception) { Error = "Não foi possível abrir o livro. Confira o acesso ao disco e tente novamente."; }
+        finally { IsBusy = false; }
+    }
+
+    private async Task<BookCard> GetCardAsync(long id)
+    {
+        var book = await books.GetAsync(id);
+        var marks = book.Rating?.Marks.ToDictionary(m => m.CriterionId) ?? [];
+        return new BookCard(book)
+        {
+            Marks = Organization.Catalog.Where(c => c.Kind == CatalogKind.Criterion && marks.ContainsKey(c.Id))
+                .Select(c => $"{c.Name} · {(marks[c.Id].Score is decimal score ? RatingEditorViewModel.Format(score) : "Não se aplica")}")
+                .ToArray()
+        };
+    }
+
+    [RelayCommand]
+    private void EditRating()
     {
         Error = null;
-        Selected = card;
-        Page = LibraryPage.Details;
+        RatingEditor = new(Selected!.Book.Rating, Organization.Catalog);
+        Page = LibraryPage.Rating;
+    }
+
+    [RelayCommand]
+    private Task SaveRatingAsync() => RunAsync(async () =>
+    {
+        if (RatingEditor is not { } draft || Selected is not { } card)
+            return;
+        try
+        {
+            var value = draft.ToValue();
+            if (draft.ModeChanged && !dialogs.ConfirmRatingChange())
+                return;
+            await ratings.SaveAsync(card.Book.Id, value, draft.ModeChanged);
+            RatingEditor = null;
+            Page = LibraryPage.Details;
+            await RefreshAsync(card.Book.Id);
+        }
+        catch (ValidationException ex) { draft.Error = ex.Message; }
+    });
+
+    [RelayCommand]
+    private async Task RemoveRatingAsync()
+    {
+        if (Selected is { } card && dialogs.ConfirmRatingRemoval())
+            await RunAsync(async () =>
+            {
+                await ratings.RemoveAsync(card.Book.Id, true);
+                await RefreshAsync(card.Book.Id);
+            });
     }
 
     [RelayCommand]
@@ -110,6 +180,7 @@ public partial class MainWindowViewModel(BookService books, CatalogService catal
         if (Page == LibraryPage.Details)
             Selected = null;
         Editor = null;
+        RatingEditor = null;
         Page = Selected is null ? _returnPage : LibraryPage.Details;
         Error = null;
     }
@@ -168,7 +239,8 @@ public partial class MainWindowViewModel(BookService books, CatalogService catal
             InProgress = IsFiltered
                 ? (await books.SearchAsync(new(Status: ReadingStatus.Reading))).Select(b => new BookCard(b)).ToArray()
                 : Books.Where(c => c.Book.Reading.Status == ReadingStatus.Reading).ToArray();
-            Selected = selectedId is long id ? new BookCard(await books.GetAsync(id)) : null;
+            Summary = new(await statistics.GetAsync());
+            Selected = selectedId is long id ? await GetCardAsync(id) : null;
             if (Page != LibraryPage.Organization)
                 Page = Selected is null ? _returnPage : LibraryPage.Details;
             LoadFailed = false;
@@ -242,6 +314,18 @@ public partial class MainWindowViewModel(BookService books, CatalogService catal
         }
         catch (ValidationException ex) { Organization.NameError = ex.Message; }
     });
+
+    [RelayCommand]
+    private async Task ToggleCriterionAsync(CatalogItem item)
+    {
+        if (item.IsActive && !dialogs.ConfirmDeactivation(item))
+            return;
+        await RunAsync(async () =>
+        {
+            await catalog.SetCriterionActiveAsync(item.Id, !item.IsActive, confirmed: true);
+            await RefreshAsync();
+        });
+    }
 
     [RelayCommand]
     private async Task DeleteItemAsync(CatalogItem item)

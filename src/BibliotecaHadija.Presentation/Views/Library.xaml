@@ -3,7 +3,7 @@
                     xmlns:vm="clr-namespace:BibliotecaHadija.Presentation.ViewModels">
     <DataTemplate x:Key="BookCard">
         <Grid>
-            <Button Style="{StaticResource Button.Book}" CommandParameter="{Binding}"
+            <Button Style="{StaticResource Button.Book}" CommandParameter="{Binding Book.Id}"
                     Command="{Binding DataContext.OpenBookCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                     AutomationProperties.Name="{Binding Book.Title}" AutomationProperties.HelpText="{Binding Progress}"
                     ToolTip="{Binding Book.Title}">
@@ -24,6 +24,7 @@
     <DataTemplate x:Key="Home">
         <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
             <StackPanel>
+                <ItemsControl Style="{StaticResource Indicators}" ItemsSource="{Binding Summary.Indicators}" />
                 <DockPanel Margin="{StaticResource Space.After}">
                     <Button DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Content="Ver biblioteca"
                             Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:LibraryPage.Library}" />
@@ -181,8 +182,34 @@
                         <Button Content="_Editar" Command="{Binding StartEditingCommand}" Style="{StaticResource Button.Primary}" />
                         <Button Content="E_xcluir" Command="{Binding DeleteCommand}" Style="{StaticResource Button.Danger}" />
                     </WrapPanel>
+                    <DockPanel Margin="{StaticResource Space.Before}">
+                        <WrapPanel DockPanel.Dock="Right">
+                            <Button Content="{Binding RatingAction}" Style="{StaticResource Button.Secondary}"
+                                    Command="{Binding DataContext.EditRatingCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                            <Button x:Name="RemoveRating" Content="Remover avaliação" Style="{StaticResource Button.Danger}"
+                                    Command="{Binding DataContext.RemoveRatingCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                        </WrapPanel>
+                        <TextBlock Text="Avaliação" Style="{StaticResource Text.Section}" />
+                    </DockPanel>
+                    <TextBlock Text="{Binding RatingLabel}" FontWeight="SemiBold" />
+                    <ItemsControl ItemsSource="{Binding Marks}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" Style="{StaticResource Text.Meta}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="Sinopse" Style="{StaticResource Text.Section}" Margin="{StaticResource Space.Before}" />
+                    <TextBlock Text="{Binding Book.Synopsis, TargetNullValue='Sinopse não informada'}" TextWrapping="Wrap" />
+                    <TextBlock Text="Resenha pessoal" Style="{StaticResource Text.Section}" Margin="{StaticResource Space.Before}" />
+                    <TextBlock Text="{Binding Book.Review, TargetNullValue='Resenha não informada'}" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
         </ScrollViewer>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Selected.Book.Rating}" Value="{x:Null}">
+                <Setter TargetName="RemoveRating" Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
     </DataTemplate>
 </ResourceDictionary>

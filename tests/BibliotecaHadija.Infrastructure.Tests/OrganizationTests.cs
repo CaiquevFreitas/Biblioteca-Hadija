@@ -141,7 +141,7 @@ public sealed class OrganizationTests : IDisposable
         var labels = reopened.GetRequiredService<CatalogService>();
         var entries = await labels.ListAsync();
         Assert.Equal("Trilogia", entries.Single(i => i.Kind == CatalogKind.Series && i.Id == 2).Description);
-        foreach (var entry in entries.Where(i => i.Id == 2))
+        foreach (var entry in entries.Where(i => i.Id == 2 && i.Kind != CatalogKind.Criterion))
         {
             Assert.Equal(2, entry.BookCount);
             await labels.DeleteAsync(entry, false);

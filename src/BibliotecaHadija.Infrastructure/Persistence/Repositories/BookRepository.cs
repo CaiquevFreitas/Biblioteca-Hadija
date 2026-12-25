@@ -48,11 +48,13 @@ internal sealed class BookRepository(IDbContextFactory<LibraryDbContext> factory
                 BookOrder.TitleDescending => query.OrderByDescending(b => EF.Property<string>(b, "NormalizedTitle")),
                 _ => query.OrderBy(b => EF.Property<string>(b, "NormalizedTitle"))
             };
-            return await ordered.ThenBy(b => b.Id)
+            var results = await ordered.ThenBy(b => b.Id)
                 .Select(b => new BookDetails(b.Id, b.Title, b.CreatedAt, b.UpdatedAt)
                 {
                     Reading = new ReadingProgress(b.Status, b.PageCount, b.CurrentPage, b.StartedAt, b.FinishedAt),
                     IsFavorite = b.IsFavorite,
+                    Synopsis = id.HasValue ? b.Synopsis : null,
+                    Review = id.HasValue ? b.Review : null,
                     Authors = (from link in db.Set<BookAuthor>()
                                join a in db.Set<Author>() on link.AuthorId equals a.Id
                                where link.BookId == b.Id orderby a.NormalizedName
@@ -68,6 +70,13 @@ internal sealed class BookRepository(IDbContextFactory<LibraryDbContext> factory
                         .OrderByDescending(c => c.IsPrimary).ThenBy(c => c.Id)
                         .Select(c => new CoverDetails(c.Id, c.RelativePath, c.IsPrimary)).ToArray()
                 }).ToListAsync(token);
+            if (id.HasValue && results.Count == 1)
+            {
+                var rating = await db.Set<BookRating>().AsNoTracking().Include(r => r.Scores)
+                    .SingleOrDefaultAsync(r => r.BookId == id, token);
+                results[0] = results[0] with { Rating = rating?.ToValue() };
+            }
+            return results;
         }, token);
 
     public Task<Book?> FindAsync(long id, CancellationToken cancellationToken) =>
@@ -103,6 +112,8 @@ internal sealed class BookRepository(IDbContextFactory<LibraryDbContext> factory
                     {
                         entry.Property(b => b.SeriesId).IsModified = true;
                         entry.Property(b => b.VolumeNumber).IsModified = true;
+                        entry.Property(b => b.Synopsis).IsModified = true;
+                        entry.Property(b => b.Review).IsModified = true;
                     }
                 }
                 entry.Property<string>("NormalizedTitle").CurrentValue = CatalogName.Normalize(book.Title);

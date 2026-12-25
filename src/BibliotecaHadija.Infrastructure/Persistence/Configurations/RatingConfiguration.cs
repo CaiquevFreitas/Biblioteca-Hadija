@@ -24,7 +24,7 @@ internal static class RatingConfiguration
                 "OR (IsNotApplicable = 1 AND ScoreTenths IS NULL)"));
         scores.HasKey(s => new { s.BookRatingId, s.RatingCriterionId });
         scores.Property(s => s.IsNotApplicable).HasDefaultValue(false);
-        scores.HasOne<BookRating>().WithMany().HasForeignKey(s => s.BookRatingId).OnDelete(DeleteBehavior.Cascade);
+        scores.HasOne<BookRating>().WithMany(r => r.Scores).HasForeignKey(s => s.BookRatingId).OnDelete(DeleteBehavior.Cascade);
         scores.HasOne<RatingCriterion>().WithMany().HasForeignKey(s => s.RatingCriterionId).OnDelete(DeleteBehavior.Restrict);
     }
 }
