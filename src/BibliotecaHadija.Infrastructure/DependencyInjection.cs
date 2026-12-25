@@ -1,5 +1,7 @@
 using BibliotecaHadija.Application.Books;
 using BibliotecaHadija.Application.Catalog;
+using BibliotecaHadija.Application.Ratings;
+using BibliotecaHadija.Application.Statistics;
 using BibliotecaHadija.Infrastructure.Files;
 using BibliotecaHadija.Infrastructure.Persistence;
 using BibliotecaHadija.Infrastructure.Persistence.Repositories;
@@ -30,6 +32,9 @@ public static class DependencyInjection
         services.AddSingleton<CatalogService>();
         services.AddSingleton<IBookRepository, BookRepository>();
         services.AddSingleton<BookService>();
+        services.AddSingleton<IRatingRepository, RatingRepository>();
+        services.AddSingleton<RatingService>();
+        services.AddSingleton<IStatisticsQuery, StatisticsQuery>();
         return services;
     }
 }

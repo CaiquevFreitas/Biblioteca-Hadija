@@ -49,6 +49,7 @@ public sealed class BookService(IBookRepository repository)
         if (id.HasValue)
             book.Rename(input.Title);
         book.SetSeries(input.SeriesId, input.VolumeNumber);
+        book.SetTexts(input.Synopsis, input.Review);
         if (input.Reading is { } reading)
             book.SetReading(reading, DateOnly.FromDateTime(DateTime.Today), input.ReadingLossConfirmed);
         ValidateLinks(input.AuthorIds);

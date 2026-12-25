@@ -21,10 +21,14 @@ public sealed record BookDetails(long Id, string Title, DateTime CreatedAt, Date
     public CoverDetails? PrimaryCover => Covers.FirstOrDefault(c => c.IsPrimary);
     public ReadingProgress Reading { get; init; } = new();
     public bool IsFavorite { get; init; }
+    public string? Synopsis { get; init; }
+    public string? Review { get; init; }
+    public RatingValue? Rating { get; init; }
 }
 
 public sealed record CoverChoice(long? Id, CoverImage? Import);
 
 public sealed record BookInput(string? Title, long[] AuthorIds, long[] GenreIds, long? SeriesId,
     int? VolumeNumber, IReadOnlyList<CoverChoice> Covers, int? PrimaryIndex,
-    ReadingProgress? Reading = null, bool ReadingLossConfirmed = false);
+    ReadingProgress? Reading = null, bool ReadingLossConfirmed = false,
+    string? Synopsis = null, string? Review = null);

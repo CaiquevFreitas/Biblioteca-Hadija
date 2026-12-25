@@ -51,6 +51,13 @@ public partial class MainWindow : Window
                     input.BringIntoView();
             }
         }
+        else if (viewModel.Page is LibraryPage.Rating or LibraryPage.History or LibraryPage.Statistics)
+        {
+            var name = viewModel.Page != LibraryPage.Rating ? "PageScroll" :
+                viewModel.RatingEditor?.Mode == Domain.Enums.RatingMode.Criteria ? "CriteriaMode" : "DirectInput";
+            if (PageHost.ContentTemplate?.FindName(name, PageHost) is Control target)
+                target.Focus();
+        }
         else if (BackButton.IsVisible)
             BackButton.Focus();
         else if (viewModel.Page == LibraryPage.Library &&

@@ -39,6 +39,8 @@ public partial class BookEditorViewModel : ObservableObject
     public ReadingEditorViewModel Reading { get; }
 
     [ObservableProperty] private string _title;
+    [ObservableProperty] private string _synopsis;
+    [ObservableProperty] private string _review;
     [ObservableProperty] private CatalogItem _selectedSeries;
     [ObservableProperty] private string _volume;
     [ObservableProperty] private string? _titleError;
@@ -51,6 +53,8 @@ public partial class BookEditorViewModel : ObservableObject
         _original = book;
         Reading = new(book?.Reading ?? new(), dialogs);
         _title = book?.Title ?? "";
+        _synopsis = book?.Synopsis ?? "";
+        _review = book?.Review ?? "";
         _volume = book?.VolumeNumber?.ToString() ?? "";
         Authors = Options(CatalogKind.Author, book?.Authors);
         Genres = Options(CatalogKind.Genre, book?.Genres);
@@ -63,6 +67,7 @@ public partial class BookEditorViewModel : ObservableObject
     }
 
     public bool IsDirty => Reading.IsDirty || Title != (_original?.Title ?? "") || Volume != (_original?.VolumeNumber?.ToString() ?? "") ||
+        Synopsis != (_original?.Synopsis ?? "") || Review != (_original?.Review ?? "") ||
         SelectedSeries.Id != (_original?.Series?.Id ?? 0) || Authors.Concat(Genres).Any(o => o.Changed) ||
         Covers.Count != (_original?.Covers.Count ?? 0) ||
         Covers.Any(c => c.Choice.Import is not null || c.Primary != (c.Choice.Id == _original?.PrimaryCover?.Id));
@@ -82,7 +87,8 @@ public partial class BookEditorViewModel : ObservableObject
         }
         return new BookInput(Title, SelectedIds(Authors), SelectedIds(Genres),
             SelectedSeries.Id == 0 ? null : SelectedSeries.Id, volume, Covers.Select(c => c.Choice).ToArray(),
-            Covers.Count == 0 ? null : Covers.IndexOf(Covers.Single(c => c.Primary)), Reading.ToProgress(), Reading.LossConfirmed);
+            Covers.Count == 0 ? null : Covers.IndexOf(Covers.Single(c => c.Primary)), Reading.ToProgress(), Reading.LossConfirmed,
+            Synopsis, Review);
     }
 
     private static long[] SelectedIds(LabelOption[] options) =>

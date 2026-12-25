@@ -12,13 +12,17 @@ internal sealed class CatalogRepository(IDbContextFactory<LibraryDbContext> fact
         {
             await using var db = await factory.CreateDbContextAsync(token);
             var authors = db.Set<Author>().OrderBy(a => a.NormalizedName).Select(a =>
-                new CatalogItem(CatalogKind.Author, a.Id, a.Name, db.Set<BookAuthor>().Count(b => b.AuthorId == a.Id), null));
+                new CatalogItem(CatalogKind.Author, a.Id, a.Name, db.Set<BookAuthor>().Count(b => b.AuthorId == a.Id), null, true));
             var genres = db.Set<Genre>().OrderBy(g => g.NormalizedName).Select(g =>
-                new CatalogItem(CatalogKind.Genre, g.Id, g.Name, db.Set<BookGenre>().Count(b => b.GenreId == g.Id), null));
+                new CatalogItem(CatalogKind.Genre, g.Id, g.Name, db.Set<BookGenre>().Count(b => b.GenreId == g.Id), null, true));
             var series = db.Set<Series>().OrderBy(s => s.NormalizedName).Select(s =>
-                new CatalogItem(CatalogKind.Series, s.Id, s.Name, db.Books.Count(b => b.SeriesId == s.Id), s.Description));
+                new CatalogItem(CatalogKind.Series, s.Id, s.Name, db.Books.Count(b => b.SeriesId == s.Id), s.Description, true));
+            var criteria = db.Set<RatingCriterion>().OrderBy(c => c.NormalizedName).Select(c =>
+                new CatalogItem(CatalogKind.Criterion, c.Id, c.Name,
+                    db.Set<CriterionScore>().Count(s => s.RatingCriterionId == c.Id), null, c.IsActive));
 
-            return [.. await authors.ToListAsync(token), .. await genres.ToListAsync(token), .. await series.ToListAsync(token)];
+            return [.. await authors.ToListAsync(token), .. await genres.ToListAsync(token),
+                .. await series.ToListAsync(token), .. await criteria.ToListAsync(token)];
         }, token);
 
     public Task SaveAsync(CatalogKind kind, long? id, CatalogName name, string? description, CancellationToken token) =>
@@ -31,6 +35,7 @@ internal sealed class CatalogRepository(IDbContextFactory<LibraryDbContext> fact
                 CatalogKind.Author => await db.Set<Author>().AnyAsync(a => a.Id != id && a.NormalizedName == name.Normalized, token),
                 CatalogKind.Genre => await db.Set<Genre>().AnyAsync(g => g.Id != id && g.NormalizedName == name.Normalized, token),
                 CatalogKind.Series => await db.Set<Series>().AnyAsync(s => s.Id != id && s.NormalizedName == name.Normalized, token),
+                CatalogKind.Criterion => await db.Set<RatingCriterion>().AnyAsync(c => c.Id != id && c.NormalizedName == name.Normalized, token),
                 _ => throw new ArgumentOutOfRangeException(nameof(kind))
             };
             if (duplicate)
@@ -38,6 +43,10 @@ internal sealed class CatalogRepository(IDbContextFactory<LibraryDbContext> fact
 
             switch (kind)
             {
+                case CatalogKind.Criterion:
+                    if (id is null) db.Add(new RatingCriterion(name));
+                    else (await db.FindAsync<RatingCriterion>([id], token) ?? throw Missing()).Update(name);
+                    break;
                 case CatalogKind.Author:
                     if (id is null) db.Add(new Author(name));
                     else (await db.FindAsync<Author>([id], token) ?? throw Missing()).Update(name);
@@ -53,6 +62,15 @@ internal sealed class CatalogRepository(IDbContextFactory<LibraryDbContext> fact
             }
             await db.SaveChangesAsync(token);
             await transaction.CommitAsync(token);
+        }, token);
+
+    public Task SetCriterionActiveAsync(long id, bool active, CancellationToken token) =>
+        Task.Run(async () =>
+        {
+            await using var db = await factory.CreateDbContextAsync(token);
+            var criterion = await db.FindAsync<RatingCriterion>([id], token) ?? throw Missing();
+            criterion.SetActive(active);
+            await db.SaveChangesAsync(token);
         }, token);
 
     public Task DeleteAsync(CatalogKind kind, long id, CancellationToken token) =>
