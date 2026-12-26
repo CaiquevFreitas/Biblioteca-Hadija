@@ -121,6 +121,26 @@ public sealed class RatingTests : IDisposable
     }
 
     [Fact]
+    public async Task HistoryOnlyIncludesVolumeWhenAssigned()
+    {
+        using var session = await OpenAsync();
+        var books = session.GetRequiredService<BookService>();
+        var catalog = session.GetRequiredService<CatalogService>();
+        await catalog.SaveAsync(CatalogKind.Series, null, "Trilogia");
+        var series = (await catalog.ListAsync()).Single(i => i.Kind == CatalogKind.Series);
+        var input = new BookInput("Sol", [], [], series.Id, 3, [], null, new(ReadingStatus.Read));
+        var numbered = await books.SaveAsync(null, input);
+        var unnumbered = await books.SaveAsync(null, input with { VolumeNumber = null });
+        var standalone = await books.SaveAsync(null, input with { SeriesId = null, VolumeNumber = null });
+
+        var summary = await session.GetRequiredService<IStatisticsQuery>().GetAsync();
+        var volumes = summary.History.ToDictionary(entry => entry.Id, entry => entry.VolumeNumber);
+        Assert.Equal(3, volumes[numbered]);
+        Assert.Null(volumes[unnumbered]);
+        Assert.Null(volumes[standalone]);
+    }
+
+    [Fact]
     public async Task FailureDuringModeChangePreservesDirectScore()
     {
         using var session = await OpenAsync();
