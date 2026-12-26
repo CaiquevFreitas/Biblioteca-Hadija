@@ -30,7 +30,7 @@ public sealed class LibraryStorageTests : IDisposable
         {
             await InitializeAsync(first);
             using var db = Context(first);
-            Assert.Single(await db.Database.GetAppliedMigrationsAsync());
+            Assert.Equal(db.Database.GetMigrations(), await db.Database.GetAppliedMigrationsAsync());
             Assert.Empty(await db.Database.GetPendingMigrationsAsync());
             Assert.False(db.Database.HasPendingModelChanges());
             Assert.True(Directory.Exists(Paths.Covers));
@@ -100,11 +100,10 @@ public sealed class LibraryStorageTests : IDisposable
 
         Execute(connection, """
             INSERT INTO Authors VALUES (1,'A','A');
-            INSERT INTO Genres VALUES (1,'G','G');
             INSERT INTO Series VALUES (1,'S','S',NULL);
             UPDATE Books SET SeriesId=1, VolumeNumber=1;
             INSERT INTO BookAuthors VALUES (1,1);
-            INSERT INTO BookGenres VALUES (1,1);
+            INSERT INTO BookGenres SELECT 1, Id FROM Genres WHERE Name='Drama';
             INSERT INTO BookCovers VALUES (1,1,'um.png',1,'2026-01-01T00:00:00Z');
             INSERT INTO RatingCriteria VALUES (1,'C','C',1);
             INSERT INTO BookRatings VALUES (1,1,1,NULL,'2026-01-01T00:00:00Z','2026-01-01T00:00:00Z');
@@ -121,7 +120,8 @@ public sealed class LibraryStorageTests : IDisposable
         await books.DeleteAsync(1, true);
         foreach (var table in new[] { "Books", "BookAuthors", "BookGenres", "BookCovers", "BookRatings", "CriterionScores" })
             Assert.Equal(0L, Scalar(connection, $"SELECT COUNT(*) FROM {table}"));
-        foreach (var table in new[] { "Authors", "Genres", "Series", "RatingCriteria" })
+        Assert.Equal(1L, Scalar(connection, "SELECT COUNT(*) FROM Genres WHERE Name='Drama'"));
+        foreach (var table in new[] { "Authors", "Series", "RatingCriteria" })
             Assert.Equal(1L, Scalar(connection, $"SELECT COUNT(*) FROM {table}"));
         Assert.Null(Scalar(connection, "PRAGMA foreign_key_check"));
     }
@@ -136,7 +136,7 @@ public sealed class LibraryStorageTests : IDisposable
         {
             await InitializeAsync(services);
             using var db = Context(services);
-            Assert.Single(await db.Database.GetAppliedMigrationsAsync());
+            Assert.Equal(db.Database.GetMigrations(), await db.Database.GetAppliedMigrationsAsync());
         }
 
         using var reopened = CreateServices();
@@ -205,10 +205,11 @@ public sealed class LibraryStorageTests : IDisposable
 
         using var connection = Open(Paths.Database);
         Execute(connection, "INSERT INTO __EFMigrationsHistory VALUES ('20990101000000_Future', '10.0.16')");
+        var count = Scalar(connection, "SELECT COUNT(*) FROM __EFMigrationsHistory");
         using var services = CreateServices();
         var error = await Assert.ThrowsAsync<LibraryStartupException>(() => InitializeAsync(services));
         Assert.Contains("versão", error.Message);
-        Assert.Equal(2L, Scalar(connection, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
+        Assert.Equal(count, Scalar(connection, "SELECT COUNT(*) FROM __EFMigrationsHistory"));
         Assert.Empty(Directory.EnumerateFileSystemEntries(Paths.Maintenance));
     }
 

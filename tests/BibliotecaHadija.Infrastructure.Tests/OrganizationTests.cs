@@ -22,10 +22,58 @@ public sealed class OrganizationTests : IDisposable
     }
 
     [Fact]
+    public async Task DefaultGenresCanBeEditedAndDeletedPermanently()
+    {
+        using (var services = await OpenAsync())
+        {
+            var catalog = services.GetRequiredService<CatalogService>();
+            var genres = (await catalog.ListAsync()).Where(i => i.Kind == CatalogKind.Genre).ToArray();
+            string[] expected =
+            [
+                "Autoajuda e Desenvolvimento", "Autobiografia", "Aventura", "Biografia", "Drama", "Fantasia",
+                "Ficção", "Ficção Científica", "Horror", "Infantil", "Infantojuvenil", "Mistério", "Policial",
+                "Romance", "Suspense", "Técnico, didático ou acadêmico", "Terror", "Tragédia"
+            ];
+            Assert.Equal(expected.Order(), genres.Select(g => g.Name).Order());
+            await Assert.ThrowsAsync<ValidationException>(() => catalog.SaveAsync(CatalogKind.Genre, null, "ficcao cientifica"));
+            await catalog.SaveAsync(CatalogKind.Genre, genres.Single(g => g.Name == "Drama").Id, "Teatro");
+            await catalog.DeleteAsync(genres.Single(g => g.Name == "Terror"), true);
+        }
+
+        using var restart = await OpenAsync();
+        var entries = await restart.GetRequiredService<CatalogService>().ListAsync();
+        Assert.Contains(entries, i => i.Name == "Teatro");
+        Assert.DoesNotContain(entries, i => i.Name is "Drama" or "Terror");
+    }
+
+    [Fact]
+    public async Task UpgradePreservesExistingGenresAndBookLinks()
+    {
+        Directory.CreateDirectory(Paths.Data);
+        long bookId;
+        using (var old = new ServiceCollection().AddLibrary(_root.FullName).BuildServiceProvider())
+        {
+            using var db = old.GetRequiredService<IDbContextFactory<LibraryDbContext>>().CreateDbContext();
+            await db.Database.MigrateAsync("20261223235107_InitialCreate");
+            var catalog = old.GetRequiredService<CatalogService>();
+            await catalog.SaveAsync(CatalogKind.Genre, null, "Poesia");
+            await catalog.SaveAsync(CatalogKind.Genre, null, "FICCAO");
+            bookId = await old.GetRequiredService<BookService>().SaveAsync(null, new("Sol", [], [1, 2], null, null, [], null));
+        }
+
+        using var upgraded = await OpenAsync();
+        var entries = await upgraded.GetRequiredService<CatalogService>().ListAsync();
+        Assert.Equal(19, entries.Count(i => i.Kind == CatalogKind.Genre));
+        var book = await upgraded.GetRequiredService<BookService>().GetAsync(bookId);
+        Assert.Equal([new BookLabel(2, "FICCAO"), new BookLabel(1, "Poesia")], book.Genres);
+        Assert.Single(Directory.GetDirectories(Paths.Maintenance));
+    }
+
+    [Fact]
     public async Task SearchCombinesAllFiltersAndPreservesReadingAndFavoriteAcrossSessions()
     {
         var date = new DateOnly(2020, 1, 1);
-        var input = new BookInput("Águas", [1, 2], [1, 2], 1, 2, [], null, new(ReadingStatus.Reading, 300, 120, date));
+        BookInput input;
         long id;
         using (var first = await OpenAsync())
         {
@@ -35,6 +83,10 @@ public sealed class OrganizationTests : IDisposable
                 await catalog.SaveAsync(kind, null, "Lúcia");
                 await catalog.SaveAsync(kind, null, "Íris");
             }
+            var genres = (await catalog.ListAsync()).Where(i => i.Kind == CatalogKind.Genre)
+                .ToDictionary(i => i.Name, i => i.Id);
+            input = new BookInput("Águas", [1, 2], [genres["Lúcia"], genres["Íris"]], 1, 2, [], null,
+                new(ReadingStatus.Reading, 300, 120, date));
             var service = first.GetRequiredService<BookService>();
             id = await service.SaveAsync(null, input);
             await service.ToggleFavoriteAsync(id);
@@ -44,7 +96,7 @@ public sealed class OrganizationTests : IDisposable
 
         using var restart = await OpenAsync();
         var books = restart.GetRequiredService<BookService>();
-        var filter = new BookSearch("  iRiS ", ReadingStatus.Reading, 1, 2, 1, true);
+        var filter = new BookSearch("  iRiS ", ReadingStatus.Reading, 1, input.GenreIds[1], 1, true);
         var match = Assert.Single(await books.SearchAsync(filter));
         Assert.Equal(id, match.Id);
         Assert.True(match.IsFavorite);
@@ -55,7 +107,7 @@ public sealed class OrganizationTests : IDisposable
         foreach (var mismatch in new[]
         {
             filter with { Term = "%" }, filter with { Status = ReadingStatus.Read },
-            filter with { AuthorId = 3 }, filter with { GenreId = 3 }, filter with { SeriesId = 2 }
+            filter with { AuthorId = 3 }, filter with { GenreId = 99 }, filter with { SeriesId = 2 }
         })
             Assert.Empty(await books.SearchAsync(mismatch));
 
@@ -117,12 +169,15 @@ public sealed class OrganizationTests : IDisposable
                 await catalog.SaveAsync(kind, null, "  Âmbar ");
                 await Assert.ThrowsAsync<ValidationException>(() => catalog.SaveAsync(kind, null, "ambar"));
                 await catalog.SaveAsync(kind, null, "B");
-                await Assert.ThrowsAsync<ValidationException>(() => catalog.SaveAsync(kind, 2, "AMBAR"));
-                await catalog.SaveAsync(kind, 2, "Brisa", kind == CatalogKind.Series ? "  Trilogia " : null);
+                var second = (await catalog.ListAsync()).Single(i => i.Kind == kind && i.Name == "B");
+                await Assert.ThrowsAsync<ValidationException>(() => catalog.SaveAsync(kind, second.Id, "AMBAR"));
+                await catalog.SaveAsync(kind, second.Id, "Brisa", kind == CatalogKind.Series ? "  Trilogia " : null);
             }
 
             var books = services.GetRequiredService<BookService>();
-            var input = new BookInput("Luz", [1, 2], [1, 2], 2, 3, [], null);
+            var genreIds = (await catalog.ListAsync()).Where(i => i.Kind == CatalogKind.Genre && i.Name is "Âmbar" or "Brisa")
+                .Select(i => i.Id).ToArray();
+            var input = new BookInput("Luz", [1, 2], genreIds, 2, 3, [], null);
             id = await books.SaveAsync(null, input);
             await Assert.ThrowsAsync<ValidationException>(() => books.SaveAsync(id, input with { Title = "Outra", GenreIds = [99] }));
             await Assert.ThrowsAsync<ValidationException>(() => books.SaveAsync(id, input with { SeriesId = 99 }));
@@ -134,14 +189,14 @@ public sealed class OrganizationTests : IDisposable
         var book = await library.GetAsync(id);
         Assert.Equal("Luz", book.Title);
         Assert.Equal(["Âmbar", "Brisa"], book.Authors.Select(a => a.Name));
-        Assert.Equal(book.Authors, book.Genres);
+        Assert.Equal(["Âmbar", "Brisa"], book.Genres.Select(g => g.Name));
         Assert.Equal("Brisa", book.Series?.Name);
         Assert.Equal(3, book.VolumeNumber);
 
         var labels = reopened.GetRequiredService<CatalogService>();
         var entries = await labels.ListAsync();
         Assert.Equal("Trilogia", entries.Single(i => i.Kind == CatalogKind.Series && i.Id == 2).Description);
-        foreach (var entry in entries.Where(i => i.Id == 2 && i.Kind != CatalogKind.Criterion))
+        foreach (var entry in entries.Where(i => i.Name == "Brisa" && i.Kind != CatalogKind.Criterion))
         {
             Assert.Equal(2, entry.BookCount);
             await labels.DeleteAsync(entry, false);
