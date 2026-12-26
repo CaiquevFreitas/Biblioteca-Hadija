@@ -21,6 +21,21 @@
         </Grid>
     </DataTemplate>
 
+    <DataTemplate x:Key="BookGrid">
+        <StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
+                        Visibility="{Binding HasPages, Converter={StaticResource VisibleWhen}}">
+                <Button Content="Anterior" Command="{Binding PreviousCommand}" Style="{StaticResource Button.Secondary}"
+                        AutomationProperties.Name="Página anterior" />
+                <TextBlock Text="{Binding PageLabel}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                <Button Content="Próxima" Command="{Binding NextCommand}" Style="{StaticResource Button.Secondary}"
+                        AutomationProperties.Name="Próxima página" />
+            </StackPanel>
+            <ItemsControl ItemsSource="{Binding VisibleCards}" ItemTemplate="{StaticResource BookCard}"
+                          ItemsPanel="{StaticResource Flow}" />
+        </StackPanel>
+    </DataTemplate>
+
     <DataTemplate x:Key="Home">
         <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
             <StackPanel>
@@ -35,8 +50,8 @@
                     <TextBlock Text="Nenhuma leitura em andamento" Style="{StaticResource Text.Heading}" TextAlignment="Center" />
                     <TextBlock Text="Selecione Lendo ao cadastrar ou editar um livro para acompanhá-lo aqui." Style="{StaticResource Text.Status}" />
                 </StackPanel>
-                <ItemsControl ItemsSource="{Binding InProgress}" ItemTemplate="{StaticResource BookCard}"
-                              ItemsPanel="{StaticResource Flow}" AutomationProperties.Name="Leituras em andamento" />
+                <ContentControl Content="{Binding ReadingGrid}" ContentTemplate="{StaticResource BookGrid}"
+                                Focusable="False" AutomationProperties.Name="Leituras em andamento" />
             </StackPanel>
         </ScrollViewer>
         <DataTemplate.Triggers>
@@ -116,8 +131,8 @@
                     <TextBlock x:Name="EmptyTitle" Text="Sua biblioteca está vazia" Style="{StaticResource Text.Heading}" TextAlignment="Center" />
                     <TextBlock x:Name="EmptyHint" Text="Escolha “Novo livro” para cadastrar o primeiro título." Style="{StaticResource Text.Status}" />
                 </StackPanel>
-                <ItemsControl ItemsSource="{Binding Books}" ItemTemplate="{StaticResource BookCard}"
-                              ItemsPanel="{StaticResource Flow}" AutomationProperties.Name="Meus livros" />
+                <ContentControl Content="{Binding LibraryGrid}" ContentTemplate="{StaticResource BookGrid}"
+                                Focusable="False" AutomationProperties.Name="Meus livros" />
             </StackPanel>
         </ScrollViewer>
         <DataTemplate.Triggers>

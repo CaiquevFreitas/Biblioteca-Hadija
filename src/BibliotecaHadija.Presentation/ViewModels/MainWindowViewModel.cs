@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Reflection;
 using BibliotecaHadija.Application.Backup;
 using BibliotecaHadija.Application.Books;
 using BibliotecaHadija.Application.Catalog;
@@ -47,10 +48,12 @@ public sealed record BookCard(BookDetails Book)
 public partial class MainWindowViewModel(BookService books, CatalogService catalog, CoverService covers,
     IBookDialogs dialogs, RatingService ratings, IStatisticsQuery statistics, BackupService backups) : ObservableObject
 {
-    public string VersionLabel => $"Biblioteca da Hadija  ·  Versão {typeof(App).Assembly.GetName().Version?.ToString(3)}";
+    public string VersionLabel => $"Biblioteca da Hadija  ·  Versão {typeof(App).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion}";
     [ObservableProperty] private string? _backupStatus;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsAvailable))] private bool _recoveryRequired;
     public OrganizationViewModel Organization { get; } = new(dialogs);
+    public BookGridViewModel LibraryGrid { get; } = new();
+    public BookGridViewModel ReadingGrid { get; } = new();
     public CoverService CoverService => covers;
     private LibraryPage _returnPage;
     private BookSearch _applied = new();
@@ -219,7 +222,7 @@ public partial class MainWindowViewModel(BookService books, CatalogService catal
         Error = null;
         try
         {
-            await QueryAsync(search);
+            await QueryAsync(search, reset: true);
             Filters = new(Organization.Catalog, search);
         }
         catch (ValidationException ex) { Error = ex.Message; }
@@ -227,24 +230,26 @@ public partial class MainWindowViewModel(BookService books, CatalogService catal
         finally { IsBusy = false; }
     }
 
-    private async Task QueryAsync(BookSearch search)
+    private async Task QueryAsync(BookSearch search, bool reset)
     {
         Books = (await books.SearchAsync(search)).Select(b => new BookCard(b)).ToArray();
+        LibraryGrid.Update(Books, reset);
         _applied = search;
         IsFiltered = search != new BookSearch(Order: search.Order);
     }
 
-    private async Task RefreshAsync(long? selectedId = null)
+    private async Task RefreshAsync(long? selectedId = null, bool reset = false)
     {
         try
         {
             var entries = await catalog.ListAsync();
             Organization.Refresh(entries);
             Filters = new(entries, _applied);
-            await QueryAsync(Filters.ToSearch());
+            await QueryAsync(Filters.ToSearch(), reset);
             InProgress = IsFiltered
                 ? (await books.SearchAsync(new(Status: ReadingStatus.Reading))).Select(b => new BookCard(b)).ToArray()
                 : Books.Where(c => c.Book.Reading.Status == ReadingStatus.Reading).ToArray();
+            ReadingGrid.Update(InProgress, reset);
             Summary = new(await statistics.GetAsync());
             Selected = selectedId is long id ? await GetCardAsync(id) : null;
             if (Page != LibraryPage.Organization)
@@ -375,7 +380,7 @@ public partial class MainWindowViewModel(BookService books, CatalogService catal
             return;
         }
         _applied = new();
-        await RefreshAsync();
+        await RefreshAsync(reset: true);
         BackupStatus = "Backup restaurado. O acervo anterior foi guardado na pasta de manutenção.";
     });
 
