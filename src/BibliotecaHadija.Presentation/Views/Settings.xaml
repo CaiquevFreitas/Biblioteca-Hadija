@@ -1,0 +1,30 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DataTemplate x:Key="Settings">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <TextBlock Text="{Binding VersionLabel}" Style="{StaticResource Text.Meta}" Margin="{StaticResource Space.After}" />
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Dados locais" Style="{StaticResource Text.Section}" />
+                        <TextBlock Text="Escolha uma pasta para guardar uma cópia do acervo e das capas em um arquivo ZIP."
+                                   TextWrapping="Wrap" />
+                        <Button x:Name="CreateBackupButton" Content="Cri_ar backup" Command="{Binding CreateBackupCommand}"
+                                HorizontalAlignment="Left" Margin="{StaticResource Space.Before}" Style="{StaticResource Button.Primary}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Margin="{StaticResource Space.Before}">
+                    <StackPanel>
+                        <TextBlock Text="Restaurar o acervo" Style="{StaticResource Text.Section}" />
+                        <TextBlock Text="O backup substituirá todos os dados atuais. Você poderá confirmar ou cancelar depois da verificação do arquivo."
+                                   TextWrapping="Wrap" />
+                        <Button Content="_Restaurar backup" Command="{Binding RestoreBackupCommand}"
+                                HorizontalAlignment="Left" Margin="{StaticResource Space.Before}" Style="{StaticResource Button.Danger}" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="{Binding BackupStatus}" TextWrapping="Wrap" Margin="{StaticResource Space.Before}"
+                           Foreground="{DynamicResource Brush.Primary}" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+        </ScrollViewer>
+    </DataTemplate>
+</ResourceDictionary>

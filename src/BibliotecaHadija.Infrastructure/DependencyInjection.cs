@@ -1,7 +1,9 @@
+using BibliotecaHadija.Application.Backup;
 using BibliotecaHadija.Application.Books;
 using BibliotecaHadija.Application.Catalog;
 using BibliotecaHadija.Application.Ratings;
 using BibliotecaHadija.Application.Statistics;
+using BibliotecaHadija.Infrastructure.Backup;
 using BibliotecaHadija.Infrastructure.Files;
 using BibliotecaHadija.Infrastructure.Persistence;
 using BibliotecaHadija.Infrastructure.Persistence.Repositories;
@@ -17,6 +19,9 @@ public static class DependencyInjection
     {
         var paths = new LibraryPaths(root);
         services.AddSingleton(paths);
+        services.AddSingleton<LibraryAccess>();
+        services.AddSingleton<IBackupStore, BackupStore>();
+        services.AddSingleton<BackupService>();
         services.AddDbContextFactory<LibraryDbContext>(options => options.UseSqlite(
             new SqliteConnectionStringBuilder
             {

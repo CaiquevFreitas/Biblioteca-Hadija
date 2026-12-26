@@ -46,7 +46,7 @@ public sealed class CoverImage
             throw new ValidationException("A imagem ultrapassa o limite de 24 milhões de pixels.");
     }
 
-    internal static CoverImage Decode(byte[] bytes, IImageDecoder decoder)
+    public static CoverImage Decode(byte[] bytes, IImageDecoder decoder)
     {
         CheckSize(bytes.Length);
         ReadOnlySpan<byte> data = bytes;

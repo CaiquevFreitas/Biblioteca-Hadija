@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using BibliotecaHadija.Application.Backup;
 using BibliotecaHadija.Application.Books;
 using BibliotecaHadija.Application.Catalog;
 using BibliotecaHadija.Application.Ratings;
@@ -11,7 +12,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace BibliotecaHadija.Presentation.ViewModels;
 
-public enum LibraryPage { Home, Library, Organization, History, Statistics, Details, Editor, Rating }
+public enum LibraryPage { Home, Library, Organization, History, Statistics, Settings, Details, Editor, Rating }
 
 public sealed record BookCard(BookDetails Book)
 {
@@ -44,8 +45,11 @@ public sealed record BookCard(BookDetails Book)
 }
 
 public partial class MainWindowViewModel(BookService books, CatalogService catalog, CoverService covers,
-    IBookDialogs dialogs, RatingService ratings, IStatisticsQuery statistics) : ObservableObject
+    IBookDialogs dialogs, RatingService ratings, IStatisticsQuery statistics, BackupService backups) : ObservableObject
 {
+    public string VersionLabel => $"Biblioteca da Hadija  ·  Versão {typeof(App).Assembly.GetName().Version?.ToString(3)}";
+    [ObservableProperty] private string? _backupStatus;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsAvailable))] private bool _recoveryRequired;
     public OrganizationViewModel Organization { get; } = new(dialogs);
     public CoverService CoverService => covers;
     private LibraryPage _returnPage;
@@ -67,7 +71,7 @@ public partial class MainWindowViewModel(BookService books, CatalogService catal
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsAvailable))]
     private bool _isBusy = true;
 
-    public bool IsAvailable => !IsBusy;
+    public bool IsAvailable => !IsBusy && !RecoveryRequired;
     public string Heading => Page switch
     {
         LibraryPage.Home => "Início",
@@ -75,6 +79,7 @@ public partial class MainWindowViewModel(BookService books, CatalogService catal
         LibraryPage.Details => "Detalhes do livro",
         LibraryPage.History => "Histórico",
         LibraryPage.Statistics => "Estatísticas",
+        LibraryPage.Settings => "Configurações",
         LibraryPage.Rating => "Avaliação do livro",
         LibraryPage.Organization => "Organização",
         _ => "Minha biblioteca"
@@ -86,8 +91,9 @@ public partial class MainWindowViewModel(BookService books, CatalogService catal
     [RelayCommand]
     private void Navigate(LibraryPage page)
     {
-        if (!CanClose())
+        if (!IsAvailable || !CanClose())
             return;
+        BackupStatus = null;
         Organization.Reset();
         Editor = null;
         RatingEditor = null;
@@ -341,13 +347,55 @@ public partial class MainWindowViewModel(BookService books, CatalogService catal
         });
     }
 
+    [RelayCommand]
+    private Task CreateBackupAsync() => RunAsync(async () =>
+    {
+        BackupStatus = null;
+        if (dialogs.ChooseBackupDirectory() is not { } directory) return;
+        BackupStatus = "Criando e verificando o backup…";
+        var name = await backups.CreateAsync(directory);
+        BackupStatus = $"Backup criado na pasta escolhida. Arquivo {name}";
+    });
+
+    [RelayCommand]
+    private Task RestoreBackupAsync() => RunAsync(async () =>
+    {
+        BackupStatus = null;
+        if (dialogs.ChooseBackup() is not { } archive) return;
+        BackupStatus = "Verificando o banco e as capas…";
+        var restored = await backups.RestoreAsync(archive, created =>
+        {
+            if (!dialogs.ConfirmRestore(created)) return false;
+            BackupStatus = "Preservando o acervo atual e restaurando o backup…";
+            return true;
+        });
+        if (!restored)
+        {
+            BackupStatus = "Restauração cancelada. Seu acervo foi mantido.";
+            return;
+        }
+        _applied = new();
+        await RefreshAsync();
+        BackupStatus = "Backup restaurado. O acervo anterior foi guardado na pasta de manutenção.";
+    });
+
     private async Task RunAsync(Func<Task> operation)
     {
+        if (!IsAvailable) return;
         IsBusy = true;
         Error = null;
         try { await operation(); }
         catch (Exception ex) when (ex is ValidationException or BookNotFoundException) { Error = ex.Message; }
+        catch (RecoveryRequiredException ex)
+        {
+            RecoveryRequired = true;
+            Error = ex.Message;
+        }
         catch (Exception) { Error = "Não foi possível gravar as alterações. Verifique o espaço e as permissões do disco e tente novamente."; }
-        finally { IsBusy = false; }
+        finally
+        {
+            if (Error is not null) BackupStatus = null;
+            IsBusy = false;
+        }
     }
 }

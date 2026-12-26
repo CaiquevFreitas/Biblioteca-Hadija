@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using BibliotecaHadija.Infrastructure.Files;
+using BibliotecaHadija.Infrastructure.Backup;
 
 namespace BibliotecaHadija.Infrastructure.Persistence;
 
@@ -9,11 +10,11 @@ public sealed class LibraryStorage(LibraryPaths paths, IDbContextFactory<Library
 
     public Task InitializeAsync() => Task.Run(() =>
     {
-        Directory.CreateDirectory(paths.Data);
+        Directory.CreateDirectory(paths.Root);
         try
         {
             // O Windows libera a exclusividade também se o processo for interrompido.
-            _instanceLock = new FileStream(Path.Combine(paths.Data, "library.lock"),
+            _instanceLock = new FileStream(Path.Combine(paths.Root, "library.lock"),
                 FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         }
         catch (IOException ex) when ((ex.HResult & 0xffff) == 32)
@@ -21,9 +22,11 @@ public sealed class LibraryStorage(LibraryPaths paths, IDbContextFactory<Library
             throw new LibraryStartupException("A biblioteca já está aberta. Feche a outra janela e tente novamente.", ex);
         }
 
+        Directory.CreateDirectory(paths.Maintenance);
+        Recovered = RestoreSwitch.Recover(paths);
+        Directory.CreateDirectory(paths.Data);
         Directory.CreateDirectory(paths.Covers);
         Directory.CreateDirectory(paths.Logs);
-        Directory.CreateDirectory(paths.Maintenance);
 
         using var db = factory.CreateDbContext();
         if (!File.Exists(paths.Database))
@@ -43,6 +46,13 @@ public sealed class LibraryStorage(LibraryPaths paths, IDbContextFactory<Library
             return;
         }
 
+        MigrateExisting(paths, db);
+    });
+
+    public bool Recovered { get; private set; }
+
+    internal static void MigrateExisting(LibraryPaths paths, LibraryDbContext db)
+    {
         string snapshot;
         try
         {
@@ -63,7 +73,7 @@ public sealed class LibraryStorage(LibraryPaths paths, IDbContextFactory<Library
             throw new LibraryStartupException(
                 $"A atualização falhou. Preserve a cópia em maintenance\\{snapshot} e solicite ajuda para recuperar a biblioteca.", ex);
         }
-    });
+    }
 
     public void Dispose() => _instanceLock?.Dispose();
 }

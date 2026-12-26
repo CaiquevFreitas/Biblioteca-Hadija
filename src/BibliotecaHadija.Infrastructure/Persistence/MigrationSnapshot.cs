@@ -5,10 +5,11 @@ namespace BibliotecaHadija.Infrastructure.Persistence;
 
 internal static class MigrationSnapshot
 {
-    public static string Create(LibraryPaths paths)
+    public static string Create(LibraryPaths paths, string? destination = null)
     {
+        destination ??= paths.Maintenance;
         var name = $"migration-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}";
-        var staging = Path.Combine(paths.Maintenance, name + ".partial");
+        var staging = Path.Combine(destination, name + ".partial");
         Directory.CreateDirectory(staging);
         var database = Path.Combine(staging, "biblioteca.db");
 
@@ -18,15 +19,8 @@ internal static class MigrationSnapshot
 
         using (var copy = Open(database, SqliteOpenMode.ReadOnly))
         {
+            CheckIntegrity(copy);
             using var command = copy.CreateCommand();
-            command.CommandText = "PRAGMA integrity_check";
-            if (command.ExecuteScalar() as string != "ok")
-                throw new InvalidDataException();
-
-            command.CommandText = "PRAGMA foreign_key_check";
-            if (command.ExecuteScalar() is not null)
-                throw new InvalidDataException();
-
             command.CommandText = "SELECT 1 FROM sqlite_master WHERE type='table' AND name='BookCovers'";
             if (command.ExecuteScalar() is not null)
             {
@@ -38,8 +32,19 @@ internal static class MigrationSnapshot
         }
 
         // Apenas pastas com a cópia verificada recebem o nome definitivo.
-        Directory.Move(staging, Path.Combine(paths.Maintenance, name));
+        Directory.Move(staging, Path.Combine(destination, name));
         return name;
+    }
+
+    internal static void CheckIntegrity(SqliteConnection connection)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA integrity_check";
+        if (command.ExecuteScalar() as string != "ok")
+            throw new InvalidDataException();
+        command.CommandText = "PRAGMA foreign_key_check";
+        if (command.ExecuteScalar() is not null)
+            throw new InvalidDataException();
     }
 
     private static SqliteConnection Open(string path, SqliteOpenMode mode)

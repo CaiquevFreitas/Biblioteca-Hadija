@@ -2,6 +2,7 @@ namespace BibliotecaHadija.Infrastructure.Persistence;
 
 public sealed class LibraryPaths(string root)
 {
+    public string Root { get; } = Path.GetFullPath(root);
     public string Data { get; } = Path.Combine(root, "data");
     public string Database => Path.Combine(Data, "biblioteca.db");
     public string Covers { get; } = Path.Combine(root, "covers");
