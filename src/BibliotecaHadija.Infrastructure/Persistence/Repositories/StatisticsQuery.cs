@@ -17,7 +17,7 @@ internal sealed class StatisticsQuery(IDbContextFactory<LibraryDbContext> factor
                 .ToDictionaryAsync(g => g.Status, token);
             var history = await books.Where(b => b.Status == ReadingStatus.Read)
                 .OrderByDescending(b => b.FinishedAt).ThenBy(b => b.Id)
-                .Select(b => new HistoryEntry(b.Id, b.Title, b.StartedAt, b.FinishedAt)).ToListAsync(token);
+                .Select(b => new HistoryEntry(b.Id, b.Title, b.StartedAt, b.FinishedAt, b.VolumeNumber)).ToListAsync(token);
             var ratings = await db.Set<BookRating>().AsNoTracking().Include(r => r.Scores).ToListAsync(token);
             var average = ratings.Average(r => (decimal?)r.ToValue().FinalScore);
             return new LibrarySummary(counts.GetValueOrDefault(ReadingStatus.NotStarted)?.Count ?? 0,

@@ -11,7 +11,7 @@
                     <ContentControl Style="{StaticResource Cover}" Content="{Binding Book.PrimaryCover.RelativePath}" />
                     <TextBlock Text="{Binding Book.Title}" Style="{StaticResource Text.Label}" Height="42" TextTrimming="CharacterEllipsis" />
                     <TextBlock Text="{Binding Authors}" Style="{StaticResource Text.Meta}" MaxHeight="36" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding Book.Id, StringFormat='Livro nº {0}'}" Style="{StaticResource Text.Meta}" />
+                    <TextBlock DataContext="{Binding Book}" Style="{StaticResource Text.Volume}" />
                     <TextBlock Style="{StaticResource ReadingStatus}" Margin="0,8,0,4" />
                     <TextBlock Style="{StaticResource Text.Meta}" Text="{Binding Progress}" />
                     <ProgressBar Style="{StaticResource ReadingProgress}" />
@@ -158,7 +158,6 @@
                                 <Button DockPanel.Dock="Right" Style="{StaticResource Button.Favorite}" />
                                 <TextBlock Style="{StaticResource ReadingStatus}" />
                             </DockPanel>
-                            <TextBlock Text="{Binding Book.Id, StringFormat='Livro nº {0}'}" Style="{StaticResource Text.Meta}" />
                             <TextBlock Text="{Binding Book.Title}" Style="{StaticResource Text.Heading}" Margin="0,8,0,0" />
                             <TextBlock Text="Autores" Style="{StaticResource Text.Label}" />
                             <TextBlock Text="{Binding Authors}" TextWrapping="Wrap" />

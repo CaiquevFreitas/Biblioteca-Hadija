@@ -6,7 +6,7 @@
                 AutomationProperties.Name="{Binding Title}">
             <StackPanel>
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Text.Meta}" Text="{Binding Id, StringFormat='Livro nº {0}'}" />
+                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Text.Volume}" />
                     <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Section}" Margin="{StaticResource Space.Right}" />
                 </DockPanel>
                 <WrapPanel Margin="{StaticResource Space.Before}">

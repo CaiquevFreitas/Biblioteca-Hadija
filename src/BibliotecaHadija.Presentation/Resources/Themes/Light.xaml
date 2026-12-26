@@ -108,6 +108,14 @@
         <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}" />
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
+    <Style x:Key="Text.Volume" TargetType="TextBlock" BasedOn="{StaticResource Text.Meta}">
+        <Setter Property="Text" Value="{Binding VolumeNumber, StringFormat='Volume {0}'}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding VolumeNumber}" Value="{x:Null}">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
     <Style x:Key="Text.Error" TargetType="TextBlock" BasedOn="{StaticResource Text.Meta}">
         <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" />
         <Setter Property="AutomationProperties.LiveSetting" Value="Assertive" />

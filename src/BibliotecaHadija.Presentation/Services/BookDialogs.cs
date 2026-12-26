@@ -24,8 +24,11 @@ public interface IBookDialogs
 
 internal sealed class BookDialogs : IBookDialogs
 {
-    public bool ConfirmDeletion(BookDetails book) =>
-        Confirm($"Excluir o livro nº {book.Id}, “{book.Title}”, suas capas, textos e avaliação? Os arquivos originais serão preservados. Esta ação não pode ser desfeita.", "Excluir livro");
+    public bool ConfirmDeletion(BookDetails book)
+    {
+        var volume = book.VolumeNumber is int number ? $" (Volume {number})" : "";
+        return Confirm($"Excluir o livro “{book.Title}”{volume}, suas capas, textos e avaliação? Os arquivos originais serão preservados. Esta ação não pode ser desfeita.", "Excluir livro");
+    }
 
     public bool ConfirmRatingChange() =>
         Confirm("Salvar no novo modo? As notas da avaliação anterior serão substituídas.", "Alterar modo de avaliação");
