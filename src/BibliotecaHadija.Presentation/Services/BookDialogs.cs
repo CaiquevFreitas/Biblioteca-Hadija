@@ -17,6 +17,9 @@ public interface IBookDialogs
     bool ConfirmCoverRemoval();
     bool ConfirmReadingChange(ReadingStatus status);
     string? ChooseCover();
+    string? ChooseBackupDirectory();
+    string? ChooseBackup();
+    bool ConfirmRestore(DateTimeOffset created);
 }
 
 internal sealed class BookDialogs : IBookDialogs
@@ -56,6 +59,23 @@ internal sealed class BookDialogs : IBookDialogs
         var picker = new OpenFileDialog { Title = "Escolher capa", Filter = "Imagens JPEG ou PNG|*.jpg;*.jpeg;*.png" };
         return picker.ShowDialog(App.Current.MainWindow) == true ? picker.FileName : null;
     }
+
+    public string? ChooseBackupDirectory()
+    {
+        var picker = new OpenFolderDialog { Title = "Escolher pasta para o backup" };
+        return picker.ShowDialog(App.Current.MainWindow) == true ? picker.FolderName : null;
+    }
+
+    public string? ChooseBackup()
+    {
+        var picker = new OpenFileDialog { Title = "Escolher backup", Filter = "Backup da biblioteca (*.zip)|*.zip" };
+        return picker.ShowDialog(App.Current.MainWindow) == true ? picker.FileName : null;
+    }
+
+    public bool ConfirmRestore(DateTimeOffset created) =>
+        Confirm($"Substituir todo o acervo atual pelo backup de {created.ToLocalTime():dd'/'MM'/'yyyy 'às' HH:mm}? " +
+            "Os livros, capas, avaliações e demais cadastros serão substituídos. Uma cópia do acervo atual será guardada no computador.",
+            "Restaurar backup");
 
     private static bool Confirm(string message, string title) =>
         MessageBox.Show(App.Current.MainWindow, message, title, MessageBoxButton.YesNo,

@@ -32,7 +32,11 @@ public partial class App : System.Windows.Application
 
             MainWindow = _services.GetRequiredService<MainWindow>();
             MainWindow.Show();
-            await _services.GetRequiredService<LibraryStorage>().InitializeAsync();
+            var storage = _services.GetRequiredService<LibraryStorage>();
+            await storage.InitializeAsync();
+            if (storage.Recovered)
+                MessageBox.Show(MainWindow, "Uma restauração foi interrompida. O acervo anterior foi recuperado.",
+                    "Biblioteca da Hadija", MessageBoxButton.OK, MessageBoxImage.Information);
             await _services.GetRequiredService<MainWindowViewModel>().LoadAsync();
         }
         catch (Exception ex)

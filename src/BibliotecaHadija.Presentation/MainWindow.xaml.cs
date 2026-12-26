@@ -36,6 +36,9 @@ public partial class MainWindow : Window
     {
         if (RetryButton.IsVisible)
             RetryButton.Focus();
+        else if (viewModel.Page == LibraryPage.Settings &&
+                 PageHost.ContentTemplate?.FindName("CreateBackupButton", PageHost) is Button backup)
+            backup.Focus();
         else if (viewModel.Page is LibraryPage.Editor or LibraryPage.Organization)
         {
             var name = viewModel.Page == LibraryPage.Organization ? "NameInput" : addingCover ? "AddCoverButton" :

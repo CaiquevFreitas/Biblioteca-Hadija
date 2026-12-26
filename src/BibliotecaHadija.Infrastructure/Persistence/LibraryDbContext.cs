@@ -5,8 +5,22 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace BibliotecaHadija.Infrastructure.Persistence;
 
-public sealed class LibraryDbContext(DbContextOptions<LibraryDbContext> options) : DbContext(options)
+public sealed class LibraryDbContext(DbContextOptions<LibraryDbContext> options, LibraryAccess? access = null) : DbContext(options)
 {
+    private readonly IDisposable? _lease = access?.Enter();
+
+    public override void Dispose()
+    {
+        try { base.Dispose(); }
+        finally { _lease?.Dispose(); }
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        try { await base.DisposeAsync(); }
+        finally { _lease?.Dispose(); }
+    }
+
     public DbSet<Book> Books => Set<Book>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder) =>

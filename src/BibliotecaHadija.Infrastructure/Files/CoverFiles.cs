@@ -26,9 +26,12 @@ public sealed class CoverFiles(LibraryPaths paths) : ICoverFiles
     public Task<byte[]> ReadManagedAsync(string relativePath, CancellationToken token) =>
         ReadSourceAsync(Resolve(relativePath), token);
 
+    internal static bool IsManagedName(string name) =>
+        name.Length == 36 && Guid.TryParseExact(name[..32], "N", out _) && name[32..] is ".jpg" or ".png";
+
     private string Resolve(string name)
     {
-        if (name.Length != 36 || !Guid.TryParseExact(name[..32], "N", out _) || name[32..] is not (".jpg" or ".png"))
+        if (!IsManagedName(name))
             throw new ValidationException("Referência de capa inválida. Importe a imagem novamente.");
         return Path.Combine(paths.Covers, name);
     }
