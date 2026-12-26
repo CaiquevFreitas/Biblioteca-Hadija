@@ -38,7 +38,7 @@ public sealed class RatingTests : IDisposable
             await first.GetRequiredService<RatingService>().SaveAsync(id,
                 RatingValue.ByCriteria([new(1, 8), new(2, 6), new(3, null)]));
             await catalog.SetCriterionActiveAsync(1, false, false);
-            Assert.True((await catalog.ListAsync()).Single(c => c.Id == 1).IsActive);
+            Assert.True((await catalog.ListAsync()).Single(c => c.Kind == CatalogKind.Criterion && c.Id == 1).IsActive);
             await catalog.SetCriterionActiveAsync(1, false, true);
             await catalog.SaveAsync(CatalogKind.Criterion, 1, "Trama");
             await books.ToggleFavoriteAsync(id);
